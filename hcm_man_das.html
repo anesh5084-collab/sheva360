@@ -101,19 +101,26 @@ body {
     <!-- ICON SECTION -->
     <div class="icon-section">
 
-        <div class="icon-card">⏳<span>Pending</span></div>
-        <div class="icon-card">📞<span>Contact</span></div>
-        <div class="icon-card">🚓<span>Deployment</span></div>
-        <div class="icon-card">📝<span>Permission</span></div>
-        <div class="icon-card">🔍<span>Search</span></div>
-        <div class="icon-card">📊<span>Duty Chart</span></div>
-        <div class="icon-card">🏖️<span>Leave</span></div>
-        <div class="icon-card">🚨<span>Alert & Msg</span></div>
-        <div class="icon-card">👤<span>Profile</span></div>
+        <div class="icon-card" data-page="pending.html">⏳<span>Pending</span></div>
+        <div class="icon-card" data-page="Contact.html">📞<span>Contact</span></div>
+        <div class="icon-card" data-page="Deployment.html">🚓<span>Deployment</span></div>
+        <div class="icon-card" data-page="permission.html">📝<span>Permission</span></div>
+        <div class="icon-card" data-page="search.html">🔍<span>Search</span></div>
+        <div class="icon-card" data-page="Duty_chart.html">📊<span>Duty Chart</span></div>
+        <div class="icon-card" data-page="hcm_Leave.html">🏖️<span>Leave</span></div>
+        <div class="icon-card" data-page="sho_Hcm_Alert&Msg.html">🚨<span>Alert & Msg</span></div>
+        <div class="icon-card" data-page="Profile.html">👤<span>Profile</span></div>
 
     </div>
 
 </div>
 
+<script>
+document.querySelectorAll("[data-page]").forEach((card) => {
+    card.addEventListener("click", () => {
+        window.location.href = card.dataset.page;
+    });
+});
+</script>
 </body>
 </html>

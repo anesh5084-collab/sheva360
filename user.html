@@ -1,7 +1,3 @@
-allowedForMap: {
-    type: Boolean,
-    default: false
-}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -75,40 +71,6 @@ allowedForMap: {
 </div>
 
 </head>
-<script src="/socket.io/socket.io.js"></script>
-
-<script>
-const socket = io();
-
-// ⚠️ location support check
-if ("geolocation" in navigator) {
-
-  navigator.geolocation.watchPosition(
-    (position) => {
-      const data = {
-        lat: position.coords.latitude,
-        lng: position.coords.longitude
-      };
-
-      console.log("📍 Sending location:", data);
-
-      socket.emit("userLocation", data);
-    },
-    (error) => {
-      console.warn("❌ Location error:", error.message);
-      // ❗ app band nahi hoga
-    },
-    {
-      enableHighAccuracy: true,
-      maximumAge: 0,
-      timeout: 5000
-    }
-  );
-
-} else {
-  console.log("❌ Geolocation not supported");
-}
-</script>
 <script>
 if ("geolocation" in navigator) {
     navigator.geolocation.watchPosition(position => {
@@ -182,7 +144,7 @@ startLiveLocation();
     <div class="status" id="statusText">
       🔄 Waiting for location permission...
     </div>
-    <button class="arrow-btn">➤</button>
+    <button class="arrow-btn" id="nextBtn" type="button" aria-label="Open user dashboard">➤</button>
   </div>
 
   <!-- Leaflet JS -->
@@ -233,6 +195,12 @@ fetch("/user/profile")
     document.getElementById("userName").innerText =
       "👤 User";
   });
+</script>
+
+<script>
+document.getElementById("nextBtn").addEventListener("click", () => {
+  window.location.href = "user_man_das.html";
+});
 </script>
 
 </body>

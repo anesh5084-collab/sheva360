@@ -88,7 +88,7 @@
         <div class="logo">SEVA360</div>
         <div class="subtitle">Police Support System</div>
 
-        <form method="POST" action="/login">
+        <form id="loginForm">
 
             <label>Username</label>
             <input type="text" name="username" placeholder="Enter username" required>
@@ -105,6 +105,26 @@
         </div>
 
     </div>
+
+    <script>
+        document.getElementById("loginForm").addEventListener("submit", (event) => {
+            event.preventDefault();
+
+            const username = document.querySelector('[name="username"]').value.trim();
+            const normalized = username.toLowerCase();
+            sessionStorage.setItem("seva360User", username);
+
+            if (normalized.includes("admin")) {
+                window.location.href = "admin.html";
+            } else if (normalized.includes("sho")) {
+                window.location.href = "sho.html";
+            } else if (normalized.includes("hcm")) {
+                window.location.href = "hcm_man_das.html";
+            } else {
+                window.location.href = "user.html";
+            }
+        });
+    </script>
 
 </body>
 </html>
