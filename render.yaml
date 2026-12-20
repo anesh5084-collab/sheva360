@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: sheva360
+    runtime: node
+    buildCommand: node --version
+    startCommand: node server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SHO1_PASSWORD
+        sync: false
