@@ -1,0 +1,261 @@
+require("dotenv").config();
+
+const path = require("path");
+const express = require("express");
+const mongoose = require("mongoose");
+const session = require("express-session");
+const MongoStore = require("connect-mongo");
+const bcrypt = require("bcryptjs");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+const User = require("./models/User");
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3000;
+const ROOT = __dirname;
+
+if (!process.env.MONGODB_URI || !process.env.SESSION_SECRET) {
+  throw new Error("MONGODB_URI and SESSION_SECRET must be set in the environment.");
+}
+
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
+app.disable("x-powered-by");
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(express.urlencoded({ extended: false, limit: "20kb" }));
+app.use(express.json({ limit: "20kb" }));
+
+app.use(
+  session({
+    name: "seva360.sid",
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    store: MongoStore.create({
+      mongoUrl: process.env.MONGODB_URI,
+      collectionName: "sessions",
+      ttl: 8 * 60 * 60
+    }),
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 8 * 60 * 60 * 1000
+    }
+  })
+);
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: "Too many login attempts. Please try again after 15 minutes."
+});
+
+async function requireAuth(req, res, next) {
+  try {
+    if (!req.session.userId) {
+      return res.status(401).json({ error: "Login required" });
+    }
+
+    const user = await User.findById(req.session.userId).select(
+      "username role fullName phone isActive allowedForMap location"
+    );
+
+    if (!user || !user.isActive) {
+      req.session.destroy(() => {});
+      return res.status(401).json({ error: "Account unavailable. Please login again." });
+    }
+
+    req.user = user;
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ error: "You are not allowed to access this resource." });
+    }
+    next();
+  };
+}
+
+function sendPage(fileName) {
+  return (req, res) => res.sendFile(path.join(ROOT, fileName));
+}
+
+// Login page is public. Do not expose the repository directory using express.static().
+app.get("/", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
+app.get("/index.html", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
+
+app.post("/login", loginLimiter, async (req, res, next) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "");
+
+    if (!username || !password || username.length > 50 || password.length > 200) {
+      return res.status(400).send("Invalid username or password.");
+    }
+
+    const user = await User.findOne({ username }).select("+passwordHash");
+    const valid = user && user.isActive && await bcrypt.compare(password, user.passwordHash);
+
+    if (!valid) {
+      return res.status(401).send("Username or password is incorrect.");
+    }
+
+    req.session.regenerate((sessionError) => {
+      if (sessionError) return next(sessionError);
+      req.session.userId = user._id.toString();
+      req.session.save((saveError) => {
+        if (saveError) return next(saveError);
+        const destinations = {
+          sho: "/sho.html",
+          admin: "/admin.html",
+          hcm: "/hcm.html",
+          user: "/user.html"
+        };
+        return res.redirect(303, destinations[user.role]);
+      });
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/logout", requireAuth, (req, res) => {
+  req.session.destroy((error) => {
+    if (error) return res.status(500).json({ error: "Could not log out." });
+    res.clearCookie("seva360.sid", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+    res.status(200).json({ ok: true });
+  });
+});
+
+app.get("/api/me", requireAuth, (req, res) => {
+  res.json({
+    id: req.user._id,
+    username: req.user.username,
+    role: req.user.role,
+    fullName: req.user.fullName,
+    phone: req.user.phone
+  });
+});
+
+// Serve HTML only after server-side authentication and role checks.
+app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
+app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
+app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
+app.get("/user.html", requireAuth, requireRole("user"), sendPage("user.html"));
+app.get("/user_man_das.html", requireAuth, requireRole("user"), sendPage("user_man_das.html"));
+app.get("/hcm.html", requireAuth, requireRole("hcm"), sendPage("hcm.html"));
+app.get("/hcm_man_das.html", requireAuth, requireRole("hcm"), sendPage("hcm_man_das.html"));
+
+const sharedPageRoles = ["sho", "admin", "hcm", "user"];
+app.get("/Contact.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Contact.html"));
+app.get("/contact.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Contact.html"));
+app.get("/Duty_chart.html", requireAuth, requireRole("sho", "admin", "hcm"), sendPage("Duty_chart.html"));
+app.get("/pending.html", requireAuth, requireRole("sho", "admin"), sendPage("pending.html"));
+app.get("/permission.html", requireAuth, requireRole("sho", "admin"), sendPage("permission.html"));
+app.get("/Deployment.html", requireAuth, requireRole("sho", "admin"), sendPage("Deployment.html"));
+app.get("/deployment.html", requireAuth, requireRole("sho", "admin"), sendPage("Deployment.html"));
+app.get("/Profile.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Profile.html"));
+app.get("/profile.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Profile.html"));
+app.get("/search.html", requireAuth, requireRole("sho", "admin"), sendPage("search.html"));
+app.get("/sho_Leave.html", requireAuth, requireRole("sho"), sendPage("sho_Leave.html"));
+app.get("/user_Leave.html", requireAuth, requireRole("user"), sendPage("user_Leave.html"));
+app.get("/hcm_Leave.html", requireAuth, requireRole("hcm"), sendPage("hcm_Leave.html"));
+app.get("/sho_Hcm_Alert&Msg.html", requireAuth, requireRole("sho", "hcm"), sendPage("sho_Hcm_Alert&Msg.html"));
+
+// User profile and location APIs.
+app.get("/user/profile", requireAuth, requireRole("user"), (req, res) => {
+  res.json({ fullName: req.user.fullName, phone: req.user.phone });
+});
+
+app.post("/user/update-location", requireAuth, requireRole("user"), async (req, res, next) => {
+  try {
+    if (!req.user.allowedForMap) {
+      return res.status(403).json({ error: "Location sharing has not been enabled for this account." });
+    }
+
+    const lat = Number(req.body.lat);
+    const lng = Number(req.body.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ error: "Invalid coordinates." });
+    }
+
+    await User.updateOne(
+      { _id: req.user._id, isActive: true, allowedForMap: true },
+      { $set: { location: { lat, lng, place: String(req.body.place || "Live Location").slice(0, 120), updatedAt: new Date() } } }
+    );
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/api/sho-users", requireAuth, requireRole("sho"), async (req, res, next) => {
+  try {
+    const users = await User.find({
+      role: "user",
+      isActive: true,
+      allowedForMap: true,
+      "location.lat": { $exists: true },
+      "location.lng": { $exists: true }
+    }).select("username fullName phone location");
+    res.json(users);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.get("/admin/users", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const users = await User.find().select("username role fullName phone isActive allowedForMap createdAt");
+    res.json(users);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/admin/toggle-user", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const { userId } = req.body;
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ error: "Invalid user ID." });
+    }
+    const target = await User.findById(userId);
+    if (!target) return res.status(404).json({ error: "User not found." });
+    if (target._id.equals(req.user._id)) {
+      return res.status(400).json({ error: "You cannot deactivate your own account." });
+    }
+    target.isActive = !target.isActive;
+    await target.save();
+    res.json({ ok: true, isActive: target.isActive });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.use((req, res) => res.status(404).send("Page not found."));
+
+app.use((error, req, res, next) => {
+  console.error("Seva360 request error:", error.message);
+  if (res.headersSent) return next(error);
+  res.status(500).json({ error: "Internal server error." });
+});
+
+mongoose
+  .connect(process.env.MONGODB_URI)
+  .then(() => {
+    app.listen(PORT, () => console.log(`Seva360 server running on port ${PORT}`));
+  })
+  .catch((error) => {
+    console.error("MongoDB connection failed:", error.message);
+    process.exit(1);
+  });
