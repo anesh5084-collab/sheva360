@@ -1,0 +1,55 @@
+const mongoose = require("mongoose");
+
+const userSchema = new mongoose.Schema(
+  {
+    username: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      minlength: 3,
+      maxlength: 50,
+      index: true
+    },
+    passwordHash: {
+      type: String,
+      required: true,
+      select: false
+    },
+    role: {
+      type: String,
+      enum: ["sho", "admin", "hcm", "user"],
+      required: true
+    },
+    fullName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: ""
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 20,
+      default: ""
+    },
+    isActive: {
+      type: Boolean,
+      default: true
+    },
+    // Location sharing is OFF until an authorized admin enables it.
+    allowedForMap: {
+      type: Boolean,
+      default: false
+    },
+    location: {
+      lat: { type: Number, min: -90, max: 90 },
+      lng: { type: Number, min: -180, max: 180 },
+      place: { type: String, maxlength: 120 },
+      updatedAt: { type: Date }
+    }
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model("User", userSchema);
