@@ -79,7 +79,7 @@
             margin-top: 15px;
         }
     </style>
-</head>
+    <link rel="manifest" href="/manifest.webmanifest">\n    <meta name="theme-color" content="#0b5ed7">\n</head>
 
 <body>
 
@@ -106,5 +106,5 @@
 
     </div>
 
-</body>
+    <script src="/offline-db.js"></script>\n    <script>\n      if ("serviceWorker" in navigator) {\n        window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));\n      }\n    </script>\n</body>
 </html>
