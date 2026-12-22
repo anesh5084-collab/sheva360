@@ -90,7 +90,7 @@ function sendPage(fileName) {
   return (req, res) => res.sendFile(path.join(ROOT, fileName));
 }
 
-// Login page is public. Do not expose the repository directory using express.static().
+// Public PWA shell assets. These files contain no user records or credentials.\napp.get("/sw.js", (req, res) => {\n  res.setHeader("Service-Worker-Allowed", "/");\n  res.sendFile(path.join(ROOT, "sw.js"));\n});\napp.get("/offline-db.js", (req, res) => res.sendFile(path.join(ROOT, "offline-db.js")));\napp.get("/manifest.webmanifest", (req, res) => res.sendFile(path.join(ROOT, "manifest.webmanifest")));\napp.get("/offline.html", (req, res) => res.sendFile(path.join(ROOT, "offline.html")));\n\n// Login page is public. Do not expose the repository directory using express.static().
 app.get("/", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
 app.get("/index.html", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
 
