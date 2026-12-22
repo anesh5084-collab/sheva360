@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Seva360",
+  "short_name": "Seva360",
+  "description": "Seva360 offline-first police support application",
+  "lang": "hi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#084298",
+  "theme_color": "#0b5ed7"
+}
