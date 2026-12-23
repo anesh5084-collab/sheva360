@@ -12,18 +12,18 @@ This branch adds the first PWA/offline foundation. It does not yet make all Seva
 
 ## Important current limitations
 - The existing backend still requires MongoDB for login and sessions. This branch has not yet been migrated to Google Sheets / Apps Script.
-- Offline login and offline access to role-specific pages are not enabled. Do not bypass server-side authorization to make those pages appear offline.
-- The IndexedDB helper is not yet connected to Duty Chart, Contact, Pending, Permission, Leave, or other modules.
+- Offline login and offline access after a page reload are not enabled. The current Contact offline workflow requires the user to have opened the page and authenticated while online; do not bypass server-side authorization to make role-specific pages appear offline.
+- Contact now uses IndexedDB to cache approved contacts and queue new contact requests while the Contact page is already open. Other modules are not connected yet.
 - The IndexedDB browser store is not encrypted by this foundation. Do not store real sensitive police records in it until device security, encryption, backup, and departmental approval have been addressed.
-- No Google Apps Script endpoint is configured. The sync queue is only a local foundation; no data is uploaded yet.
+- Contact requests can sync to the authenticated MongoDB backend through `/api/contacts/sync` when connectivity returns. Other record types are not synced.
 - No advertising code has been added.
 
 ## Next implementation phases
-1. Review and map the existing modules and their data fields.
+1. Test Contact cache and request sync with dummy records, including duplicate submissions, validation failures, and multiple devices.
 2. Define an approved, minimal data model and per-role access rules.
 3. Implement device authorization and secure offline access with an expiry/revocation strategy.
-4. Implement conflict-safe synchronization through a private Google Apps Script endpoint, after validating Google account quotas and security suitability.
-5. Connect one low-risk module first, test offline/online sync, then migrate remaining modules.
+4. Add secure offline authentication/device authorization and a conflict-safe sync policy before enabling offline access after reload.
+5. Connect one low-risk module at a time, test offline/online sync, then migrate remaining modules.
 6. Add a small optional dashboard advertisement only after departmental approval and privacy review.
 
 ## Branch safety
