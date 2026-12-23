@@ -262,7 +262,7 @@ function cleanContactInput(body) {
     name: String(body.name || "").trim(),
     designation: String(body.designation || "").trim(),
     batchNumber: String(body.batchNumber || "").trim(),
-    mobile: String(body.mobile || "").replace(/\\D/g, "")
+    mobile: String(body.mobile || "").replace(/\D/g, "")
   };
   if (!value.state || !value.district || !value.policeStation || !value.name ||
       !value.designation || !/^[0-9]{10}$/.test(value.mobile)) {
