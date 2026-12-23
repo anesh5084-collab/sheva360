@@ -96,6 +96,29 @@
     return value;
   }
 
+  async function replaceRecords(type, records) {
+    if (!type || !Array.isArray(records)) throw new Error("A type and records array are required.");
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readwrite");
+      const store = tx.objectStore("records");
+      const index = store.index("byType");
+      const cursorRequest = index.openKeyCursor(IDBKeyRange.only(type));
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); }
+        else {
+          for (const record of records) {
+            if (record && record.id) store.put({ ...record, type, localOnly: false });
+          }
+        }
+      };
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("Could not replace cached records."));
+      tx.onabort = () => reject(tx.error || new Error("Cache update was aborted."));
+    });
+  }
+
   async function getRecord(id) {
     const db = await openDatabase();
     const tx = db.transaction("records", "readonly");
