@@ -364,12 +364,17 @@ app.post("/api/contacts/sync", requireAuth, async (req, res, next) => {
       }
       try {
         const data = cleanContactInput(change.payload);
-        const contact = await Contact.create({
-          ...data,
-          status: req.user.role === "admin" ? "approved" : "pending",
-          addedBy: req.user._id,
-          updatedBy: req.user._id
-        });
+        const clientRequestId = String(change.recordId || `contact-queue-${change.queueId}`).slice(0, 100);
+        let contact = await Contact.findOne({ clientRequestId });
+        if (!contact) {
+          contact = await Contact.create({
+            ...data,
+            clientRequestId,
+            status: req.user.role === "admin" ? "approved" : "pending",
+            addedBy: req.user._id,
+            updatedBy: req.user._id
+          });
+        }
         results.push({ queueId: change.queueId, success: true, contact });
       } catch (error) {
         results.push({ queueId: change.queueId, success: false, error: error.message });
