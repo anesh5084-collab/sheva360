@@ -9,6 +9,7 @@ const bcrypt = require("bcryptjs");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const User = require("./models/User");
+const Contact = require("./models/Contact");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -249,6 +250,134 @@ app.post("/admin/toggle-user", requireAuth, requireRole("admin"), async (req, re
   } catch (error) {
     next(error);
   }
+});
+
+
+/* Contact directory APIs. All writes require an authenticated account. */
+function cleanContactInput(body) {
+  const value = {
+    state: String(body.state || "").trim(),
+    district: String(body.district || "").trim(),
+    policeStation: String(body.policeStation || "").trim(),
+    name: String(body.name || "").trim(),
+    designation: String(body.designation || "").trim(),
+    batchNumber: String(body.batchNumber || "").trim(),
+    mobile: String(body.mobile || "").replace(/\\D/g, "")
+  };
+  if (!value.state || !value.district || !value.policeStation || !value.name ||
+      !value.designation || !/^[0-9]{10}$/.test(value.mobile)) {
+    const error = new Error("Please provide valid required contact fields.");
+    error.status = 400;
+    throw error;
+  }
+  if (value.state.length > 80 || value.district.length > 80 ||
+      value.policeStation.length > 120 || value.name.length > 120 ||
+      value.designation.length > 100 || value.batchNumber.length > 40) {
+    const error = new Error("One or more contact fields are too long.");
+    error.status = 400;
+    throw error;
+  }
+  return value;
+}
+
+app.get("/api/contacts", requireAuth, async (req, res, next) => {
+  try {
+    const filter = { status: "approved" };
+    for (const key of ["state", "district", "policeStation"]) {
+      if (req.query[key]) filter[key] = String(req.query[key]).slice(0, 120);
+    }
+    const contacts = await Contact.find(filter).sort({ name: 1 }).lean();
+    res.json(contacts);
+  } catch (error) { next(error); }
+});
+
+app.post("/api/contacts/request", requireAuth, async (req, res, next) => {
+  try {
+    const data = cleanContactInput(req.body);
+    const isAdmin = req.user.role === "admin";
+    const contact = await Contact.create({
+      ...data,
+      status: isAdmin ? "approved" : "pending",
+      addedBy: req.user._id,
+      updatedBy: req.user._id
+    });
+    res.status(201).json({ success: true, contact });
+  } catch (error) { next(error); }
+});
+
+app.get("/api/admin/contact-requests", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const pending = await Contact.find({ status: "pending" })
+      .populate("addedBy", "username fullName")
+      .sort({ createdAt: 1 }).lean();
+    res.json(pending.map((item) => ({
+      ...item,
+      addedBy: item.addedBy ? (item.addedBy.fullName || item.addedBy.username) : "Unknown"
+    })));
+  } catch (error) { next(error); }
+});
+
+app.post("/api/admin/contact-approve/:id", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, error: "Invalid contact id." });
+    const contact = await Contact.findByIdAndUpdate(
+      req.params.id, { $set: { status: "approved", updatedBy: req.user._id } }, { new: true, runValidators: true }
+    );
+    if (!contact) return res.status(404).json({ success: false, error: "Contact not found." });
+    res.json({ success: true, contact });
+  } catch (error) { next(error); }
+});
+
+app.put("/api/admin/contact-edit/:id", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, error: "Invalid contact id." });
+    const data = cleanContactInput(req.body);
+    const contact = await Contact.findByIdAndUpdate(
+      req.params.id, { $set: { ...data, updatedBy: req.user._id } },
+      { new: true, runValidators: true }
+    );
+    if (!contact) return res.status(404).json({ success: false, error: "Contact not found." });
+    res.json({ success: true, contact });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/admin/contact-delete/:id", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, error: "Invalid contact id." });
+    const contact = await Contact.findByIdAndDelete(req.params.id);
+    if (!contact) return res.status(404).json({ success: false, error: "Contact not found." });
+    res.json({ success: true });
+  } catch (error) { next(error); }
+});
+
+// Offline sync: clients may upload queued contact requests only. Approval/edit/delete
+// remain online admin actions so an offline client cannot bypass server permissions.
+app.post("/api/contacts/sync", requireAuth, async (req, res, next) => {
+  try {
+    const changes = Array.isArray(req.body.changes) ? req.body.changes : [];
+    if (changes.length > 50) return res.status(400).json({ success: false, error: "Maximum 50 changes per sync." });
+    const results = [];
+    for (const change of changes) {
+      if (!change || change.operation !== "request" || !change.payload) {
+        results.push({ queueId: change && change.queueId, success: false, error: "Unsupported offline operation." });
+        continue;
+      }
+      try {
+        const data = cleanContactInput(change.payload);
+        const contact = await Contact.create({
+          ...data,
+          status: req.user.role === "admin" ? "approved" : "pending",
+          addedBy: req.user._id,
+          updatedBy: req.user._id
+        });
+        results.push({ queueId: change.queueId, success: true, contact });
+      } catch (error) {
+        results.push({ queueId: change.queueId, success: false, error: error.message });
+      }
+    }
+    const contacts = await Contact.find({ status: "approved" }).sort({ name: 1 }).lean();
+    res.json({ success: true, results, contacts, syncedAt: new Date().toISOString() });
+  } catch (error) { next(error); }
 });
 
 app.use((req, res) => res.status(404).send("Page not found."));
