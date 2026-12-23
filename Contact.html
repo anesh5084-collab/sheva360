@@ -291,6 +291,7 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<script src="/offline-db.js"></script>
 <script>
 let currentUser = null;
 let allContacts = [];
@@ -313,6 +314,7 @@ async function init() {
 
     await loadContacts();
     buildFilterOptions();
+    if (navigator.onLine) await syncPendingContactRequests();
   } catch(e) {
     window.location.href = "/login.html";
   }
@@ -323,15 +325,21 @@ async function loadContacts() {
   const state = document.getElementById("filterState").value;
   const district = document.getElementById("filterDistrict").value;
   const ps = document.getElementById("filterPS").value;
-
   let url = "/api/contacts?";
   if (state) url += `state=${encodeURIComponent(state)}&`;
   if (district) url += `district=${encodeURIComponent(district)}&`;
   if (ps) url += `policeStation=${encodeURIComponent(ps)}&`;
 
-  const res = await fetch(url);
-  allContacts = await res.json();
-
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Contacts could not be loaded.");
+    allContacts = await res.json();
+    await Seva360LocalDB.replaceRecords("contact", allContacts.map(c => ({ ...c, id: String(c._id) })));
+  } catch (error) {
+    const cached = await Seva360LocalDB.listRecords("contact");
+    allContacts = cached.map(({ localOnly, type, ...c }) => ({ ...c, _id: c._id || c.id }));
+    showToast("📴 Offline: मोबाइल में सेव Contact दिखाए जा रहे हैं", "error");
+  }
   document.getElementById("contactCount").textContent = allContacts.length;
   renderContacts(allContacts);
   buildFilterOptions();
@@ -520,31 +528,74 @@ async function submitRequest() {
   }
 
   let res;
-  if (editId) {
-    // Edit mode
-    res = await fetch(`/api/admin/contact-edit/${editId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  } else {
-    // Add mode - admin directly approve होता है
-    data.status = "approved";
-    res = await fetch('/api/contacts/request', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  }
-
-  const result = await res.json();
-  if (result.success) {
-    showToast(editId ? "✅ Contact Update हो गया!" : "✅ Contact Add हो गया!", "success");
+  try {
+    if (editId) {
+      if (!navigator.onLine) throw new Error("Edit करने के लिए इंटरनेट जरूरी है।");
+      res = await fetch(`/api/admin/contact-edit/${editId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    } else if (navigator.onLine) {
+      res = await fetch('/api/contacts/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    } else {
+      await Seva360LocalDB.queueChange({
+        recordId: `contact-request-${Date.now()}`,
+        type: "contact",
+        operation: "request",
+        payload: data
+      });
+      closeModal();
+      showToast("📴 Request मोबाइल में सेव है; इंटरनेट आने पर Sync होगी", "success");
+      return;
+    }
+    const result = await res.json();
+    if (!res.ok || !result.success) throw new Error(result.error || "Save नहीं हो पाया।");
+    showToast(editId ? "✅ Contact Update हो गया!" : "✅ Contact Request भेज दी गई!", "success");
     closeModal();
-    loadContacts();
-    loadPending();
+    await loadContacts();
+    if (currentUser.role === "admin") await loadPending();
+  } catch (error) {
+    showToast("❌ " + error.message, "error");
   }
 }
+
+async function syncPendingContactRequests() {
+  if (!navigator.onLine || !currentUser) return;
+  try {
+    const queue = (await Seva360LocalDB.listPendingChanges())
+      .filter(item => item.type === "contact" && item.operation === "request");
+    if (!queue.length) return;
+    const res = await fetch("/api/contacts/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ changes: queue.map(item => ({
+        queueId: item.queueId, operation: item.operation, payload: item.payload
+      })) })
+    });
+    if (!res.ok) throw new Error("Sync request failed.");
+    const result = await res.json();
+    for (const item of result.results || []) {
+      if (item.success) await Seva360LocalDB.removeQueuedChange(item.queueId);
+    }
+    if (Array.isArray(result.contacts)) {
+      allContacts = result.contacts;
+      await Seva360LocalDB.replaceRecords("contact", allContacts.map(c => ({ ...c, id: String(c._id) })));
+      renderContacts(allContacts);
+      buildFilterOptions();
+    }
+    const failed = (result.results || []).filter(item => !item.success).length;
+    showToast(failed ? `⚠️ Sync हुई; ${failed} Request बाकी है` : "✅ Offline Contact Request Sync हो गई", failed ? "error" : "success");
+    if (currentUser.role === "admin") await loadPending();
+  } catch (error) {
+    console.warn("Contact sync postponed:", error.message);
+  }
+}
+window.addEventListener("online", syncPendingContactRequests);
 
 // Tabs
 function switchTab(tab) {
