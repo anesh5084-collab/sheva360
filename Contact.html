@@ -574,7 +574,7 @@ async function syncPendingContactRequests() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ changes: queue.map(item => ({
-        queueId: item.queueId, operation: item.operation, payload: item.payload
+        queueId: item.queueId, recordId: item.recordId, operation: item.operation, payload: item.payload
       })) })
     });
     if (!res.ok) throw new Error("Sync request failed.");
