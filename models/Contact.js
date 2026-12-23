@@ -11,6 +11,7 @@ const contactSchema = new mongoose.Schema({
   batchNumber: { type: String, trim: true, maxlength: 40, default: "" },
   mobile: { type: String, required: true, trim: true, match: /^[0-9]{10}$/ },
   status: { type: String, enum: ["pending", "approved"], default: "pending", index: true },
+  clientRequestId: { type: String, trim: true, maxlength: 100, sparse: true, unique: true },
   addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }
 }, { timestamps: true });
