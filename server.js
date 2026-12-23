@@ -385,7 +385,8 @@ app.use((req, res) => res.status(404).send("Page not found."));
 app.use((error, req, res, next) => {
   console.error("Seva360 request error:", error.message);
   if (res.headersSent) return next(error);
-  res.status(500).json({ error: "Internal server error." });
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 500 ? error.status : 500;
+  res.status(status).json({ error: status === 500 ? "Internal server error." : error.message });
 });
 
 mongoose
