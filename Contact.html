@@ -322,16 +322,8 @@ async function init() {
 
 // Contacts Load
 async function loadContacts() {
-  const state = document.getElementById("filterState").value;
-  const district = document.getElementById("filterDistrict").value;
-  const ps = document.getElementById("filterPS").value;
-  let url = "/api/contacts?";
-  if (state) url += `state=${encodeURIComponent(state)}&`;
-  if (district) url += `district=${encodeURIComponent(district)}&`;
-  if (ps) url += `policeStation=${encodeURIComponent(ps)}&`;
-
   try {
-    const res = await fetch(url);
+    const res = await fetch("/api/contacts");
     if (!res.ok) throw new Error("Contacts could not be loaded.");
     allContacts = await res.json();
     await Seva360LocalDB.replaceRecords("contact", allContacts.map(c => ({ ...c, id: String(c._id) })));
@@ -340,11 +332,17 @@ async function loadContacts() {
     allContacts = cached.map(({ localOnly, type, ...c }) => ({ ...c, _id: c._id || c.id }));
     showToast("📴 Offline: मोबाइल में सेव Contact दिखाए जा रहे हैं", "error");
   }
-  document.getElementById("contactCount").textContent = allContacts.length;
-  renderContacts(allContacts);
+  const state = document.getElementById("filterState").value;
+  const district = document.getElementById("filterDistrict").value;
+  const ps = document.getElementById("filterPS").value;
+  let visible = allContacts;
+  if (state) visible = visible.filter(c => c.state === state);
+  if (district) visible = visible.filter(c => c.district === district);
+  if (ps) visible = visible.filter(c => c.policeStation === ps);
+  document.getElementById("contactCount").textContent = visible.length;
+  renderContacts(visible);
   buildFilterOptions();
 }
-
 function renderContacts(contacts) {
   const grid = document.getElementById("contactGrid");
   if (!contacts.length) {
