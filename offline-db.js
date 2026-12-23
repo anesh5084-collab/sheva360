@@ -191,6 +191,7 @@
   global.Seva360LocalDB = Object.freeze({
     open: openDatabase,
     saveRecord,
+    replaceRecords,
     getRecord,
     listRecords,
     queueChange,
