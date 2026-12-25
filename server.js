@@ -394,12 +394,30 @@ app.use((error, req, res, next) => {
   res.status(status).json({ error: status === 500 ? "Internal server error." : error.message });
 });
 
+console.log("Seva360 startup: beginning MongoDB connection.");
+
+mongoose.connection.on("connected", () => {
+  console.log("Seva360 database status: connected.");
+});
+mongoose.connection.on("disconnected", () => {
+  console.error("Seva360 database status: disconnected.");
+});
+mongoose.connection.on("error", (error) => {
+  console.error("Seva360 database event:", error.message);
+});
+
 mongoose
-  .connect(process.env.MONGODB_URI)
+  .connect(process.env.MONGODB_URI, {
+    serverSelectionTimeoutMS: 10000,
+    connectTimeoutMS: 10000
+  })
   .then(() => {
-    app.listen(PORT, () => console.log(`Seva360 server running on port ${PORT}`));
+    console.log("Seva360 startup: MongoDB connection established.");
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Seva360 server running on port ${PORT}`);
+    });
   })
   .catch((error) => {
-    console.error("MongoDB connection failed:", error.message);
+    console.error("Seva360 startup: MongoDB connection failed:", error.message);
     process.exit(1);
   });
