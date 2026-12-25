@@ -10,7 +10,7 @@ button{border:0;border-radius:8px;background:#1456a0;color:white;padding:10px 14
 #back{display:none;background:#e7eef8;color:#173b65}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 </style></head><body>
 <header><div><b>Seva360 — Administration Dashboard</b><div class="muted" style="color:#dbeafe">सभी Admin की Location और उनके User</div></div><button id="logout">Logout</button></header>
-<main><section class="panel"><div class="top"><div><h3 id="heading">सभी Admin की Location</h3><div class="muted" id="hint">किसी Admin के Marker पर क्लिक करके उसके Users देखें।</div></div><button id="back">← सभी Admin</button></div></section>
+<main><p style="margin:12px 0"><a href="/approvals.html">Pending Registration Approval</a></p><section class="panel"><div class="top"><div><h3 id="heading">सभी Admin की Location</h3><div class="muted" id="hint">किसी Admin के Marker पर क्लिक करके उसके Users देखें।</div></div><button id="back">← सभी Admin</button></div></section>
 <section class="panel"><div id="map"></div><p class="muted" id="status">Location data लोड हो रहा है…</p></section></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
