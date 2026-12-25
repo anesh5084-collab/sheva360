@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seva360 Administration</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f2f5f9;color:#172033}
+header{background:#12345a;color:#fff;padding:15px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+main{padding:14px;max-width:1200px;margin:auto}.panel{background:#fff;border:1px solid #dfe6ef;border-radius:12px;padding:14px;margin-bottom:14px}
+#map{height:62vh;min-height:360px;border-radius:9px}.muted{color:#64748b;font-size:13px}
+button{border:0;border-radius:8px;background:#1456a0;color:white;padding:10px 14px;font-weight:bold;cursor:pointer}
+#back{display:none;background:#e7eef8;color:#173b65}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+</style></head><body>
+<header><div><b>Seva360 — Administration Dashboard</b><div class="muted" style="color:#dbeafe">सभी Admin की Location और उनके User</div></div><button id="logout">Logout</button></header>
+<main><section class="panel"><div class="top"><div><h3 id="heading">सभी Admin की Location</h3><div class="muted" id="hint">किसी Admin के Marker पर क्लिक करके उसके Users देखें।</div></div><button id="back">← सभी Admin</button></div></section>
+<section class="panel"><div id="map"></div><p class="muted" id="status">Location data लोड हो रहा है…</p></section></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map("map").setView([23.2599,77.4126],5);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{attribution:'© OpenStreetMap © CARTO',subdomains:"abcd",maxZoom:19}).addTo(map);
+let markers=[],currentAdmin=null;
+const statusEl=document.getElementById("status"),back=document.getElementById("back");
+function clearMarkers(){markers.forEach(m=>map.removeLayer(m));markers=[]}
+function addMarker(person,click){if(!person.location)return;const marker=L.marker([person.location.lat,person.location.lng]).addTo(map).bindPopup("<b>"+safe(person.fullName||person.username)+"</b><br>"+safe(person.username));if(click)marker.on("click",click);markers.push(marker)}
+function safe(v){return String(v||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function showAdmins(){currentAdmin=null;clearMarkers();back.style.display="none";document.getElementById("heading").textContent="सभी Admin की Location";document.getElementById("hint").textContent="किसी Admin के Marker पर क्लिक करके उसके Users देखें।";
+try{const r=await fetch("/api/location/admins");if(!r.ok)throw new Error("Admin locations लोड नहीं हुईं ("+r.status+")");const admins=await r.json();admins.forEach(a=>addMarker(a,()=>showUsers(a)));statusEl.textContent=admins.length?admins.length+" Admin की Location उपलब्ध है।":"अभी किसी Admin ने Location Sharing चालू नहीं की है।";if(markers.length)map.fitBounds(L.featureGroup(markers).getBounds().pad(.2));}catch(e){statusEl.textContent=e.message}}
+async function showUsers(admin){currentAdmin=admin;clearMarkers();back.style.display="inline-block";document.getElementById("heading").textContent=(admin.fullName||admin.username)+" — संबंधित Users";document.getElementById("hint").textContent="केवल इस Admin के assigned Users दिखाए जा रहे हैं।";
+try{const r=await fetch("/api/location/admin/"+encodeURIComponent(admin._id)+"/users");if(!r.ok)throw new Error("Users की Location लोड नहीं हुई ("+r.status+")");const users=await r.json();users.forEach(u=>addMarker(u));statusEl.textContent=users.length?users.length+" Users की Location उपलब्ध है।":"इस Admin के किसी User ने Location Sharing चालू नहीं की है।";if(markers.length)map.fitBounds(L.featureGroup(markers).getBounds().pad(.2));}catch(e){statusEl.textContent=e.message}}
+back.onclick=showAdmins;document.getElementById("logout").onclick=async()=>{await fetch("/logout",{method:"POST"});location.href="/"};showAdmins();
+</script></body></html>
