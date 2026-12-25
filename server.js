@@ -479,6 +479,11 @@ function sendPage(fileName) {
 }
 
 // Public PWA shell assets. These files contain no user records or credentials.
+app.get("/assets/seva360-intro.gif", (req, res) => {
+  res.type("gif");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.sendFile(path.join(ROOT, "assets", "seva360-intro.gif"));
+});
 app.get("/sw.js", (req, res) => {
   res.setHeader("Service-Worker-Allowed", "/");
   res.sendFile(path.join(ROOT, "sw.js"));
