@@ -22,6 +22,7 @@ const userSchema = new mongoose.Schema(
       required: true
     },
     adminId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
+    shoId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
     fullName: {
       type: String,
       trim: true,
