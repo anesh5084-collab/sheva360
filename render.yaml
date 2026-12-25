@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: seva360-test
+    runtime: node
+    plan: free
+    branch: backend-development
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
