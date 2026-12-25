@@ -1,50 +1,98 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="hi">
 <head>
-  <title>Map Permission Control</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Seva360 | Admin User Management</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#182230;font-family:Arial,sans-serif}
+    header{background:#12345a;color:#fff;padding:18px 16px}header h1{font-size:21px;margin:0 0 5px}header p{margin:0;font-size:13px;opacity:.85}
+    main{max-width:900px;margin:18px auto;padding:0 14px}.card{background:#fff;border:1px solid #e2e7ef;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 2px 8px #172b4d0a}
+    h2{font-size:18px;margin:0 0 14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;background:#fff}
+    button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer;background:#1456a0;color:#fff}
+    button.secondary{background:#e8eef7;color:#173b65}button.danger{background:#a93232}button:disabled{opacity:.55;cursor:wait}
+    .field{min-width:0}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+    .message{font-size:14px;margin-top:10px;min-height:18px}.error{color:#b42318}.success{color:#067647}
+    .table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:560px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e8edf3;font-size:14px}th{color:#526173;background:#f8fafc}
+    .pill{display:inline-block;padding:4px 8px;border-radius:20px;font-size:12px;font-weight:700;background:#e8eef7;color:#29496c}.active{background:#e5f6ed;color:#087443}.inactive{background:#fdecec;color:#a12b2b}
+    .muted{color:#667085;font-size:13px}.topline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    @media(max-width:600px){.grid{grid-template-columns:1fr}main{margin:12px auto}.card{padding:13px}}
+  </style>
 </head>
 <body>
-
-  <h2>Admin – User Permission Control</h2>
-
-  <div id="userList">Loading users...</div>
-
-  <script>
-    fetch("/admin/users")
-      .then(res => res.json())
-      .then(users => {
-        const div = document.getElementById("userList");
-        div.innerHTML = "";
-
-        if (users.length === 0) {
-          div.innerHTML = "<p>No users found</p>";
-          return;
-        }
-
-        users.forEach(user => {
-          div.innerHTML += `
-            <p>
-              <b>${user.username}</b>
-              <input type="checkbox"
-                ${user.allowedForMap ? "checked" : ""}
-                onchange="toggleUser('${user._id}', this.checked)">
-            </p>
-          `;
-        });
-      })
-      .catch(err => {
-        document.getElementById("userList").innerText = "Error loading users";
-        console.error(err);
-      });
-
-    function toggleUser(id, allowed) {
-      fetch("/admin/toggle-user", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: id, allowed })
-      });
-    }
-  </script>
-
+<header><h1>Seva360 — Admin Dashboard</h1><p>User Management | Admin: admin1</p></header>
+<main>
+  <section class="card">
+    <h2>नया यूज़र बनाएँ</h2>
+    <form id="createForm">
+      <div class="grid">
+        <div class="field"><label for="fullName">पूरा नाम</label><input id="fullName" maxlength="100" placeholder="यूज़र का नाम"></div>
+        <div class="field"><label for="username">Username *</label><input id="username" required minlength="3" maxlength="50" pattern="[A-Za-z0-9._-]+" autocomplete="off" placeholder="जैसे user01"></div>
+        <div class="field"><label for="role">Role *</label><select id="role" required><option value="user">User</option><option value="sho">SHO</option><option value="hcm">HCM</option></select></div>
+        <div class="field"><label for="phone">मोबाइल नंबर</label><input id="phone" maxlength="20" inputmode="tel" placeholder="वैकल्पिक"></div>
+        <div class="field"><label for="password">पासवर्ड * (कम से कम 8 अक्षर)</label><input id="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></div>
+      </div>
+      <div class="actions"><button id="createButton" type="submit">यूज़र बनाएँ</button><button class="secondary" type="reset">फॉर्म साफ़ करें</button></div>
+      <div id="formMessage" class="message" role="status"></div>
+    </form>
+  </section>
+  <section class="card">
+    <div class="topline"><h2>सभी यूज़र</h2><button class="secondary" id="refreshButton" type="button">रिफ्रेश करें</button></div>
+    <p class="muted">यहाँ से अकाउंट चालू या बंद किया जा सकता है। अपना Admin अकाउंट बंद नहीं कर सकते।</p>
+    <div id="userMessage" class="message" role="status"></div>
+    <div class="table-wrap"><table><thead><tr><th>नाम / Username</th><th>Role</th><th>स्थिति</th><th>Action</th></tr></thead><tbody id="userRows"><tr><td colspan="4">लोड हो रहा है…</td></tr></tbody></table></div>
+  </section>
+</main>
+<script>
+const rows = document.getElementById("userRows");
+const userMessage = document.getElementById("userMessage");
+const formMessage = document.getElementById("formMessage");
+const createButton = document.getElementById("createButton");
+function showMessage(el, text, type){el.textContent=text;el.className="message "+(type||"");}
+async function api(url, options={}){
+  const response=await fetch(url,{credentials:"same-origin",...options});
+  let data={};try{data=await response.json()}catch(_){}
+  if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");
+  return data;
+}
+function cell(text){const td=document.createElement("td");td.textContent=text||"—";return td;}
+async function loadUsers(){
+  rows.replaceChildren();userMessage.textContent="लोड हो रहा है…";
+  try{
+    const users=await api("/admin/users");
+    if(!Array.isArray(users)||users.length===0){rows.append(cell("अभी कोई यूज़र नहीं है"));userMessage.textContent="";return;}
+    users.forEach(user=>{
+      const tr=document.createElement("tr");
+      const name=cell(user.fullName||user.username);
+      const sub=document.createElement("div");sub.className="muted";sub.textContent=user.username;
+      name.append(sub);tr.append(name,cell(({admin:"Admin",sho:"SHO",hcm:"HCM",user:"User"})[user.role]||user.role));
+      const status=cell("");const badge=document.createElement("span");badge.className="pill "+(user.isActive?"active":"inactive");badge.textContent=user.isActive?"Active":"Inactive";status.append(badge);tr.append(status);
+      const action=cell("");
+      if(user.role==="admin"){action.textContent="Admin account";}else{
+        const btn=document.createElement("button");btn.className=user.isActive?"danger":"secondary";btn.textContent=user.isActive?"बंद करें":"चालू करें";
+        btn.addEventListener("click",async()=>{
+          btn.disabled=true;
+          try{await api("/admin/toggle-user",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({userId:user._id})});await loadUsers();}
+          catch(error){showMessage(userMessage,error.message,"error");btn.disabled=false;}
+        });action.append(btn);
+      }
+      tr.append(action);rows.append(tr);
+    });
+    userMessage.textContent="";
+  }catch(error){rows.replaceChildren();rows.append(cell("यूज़र लोड नहीं हुए"));showMessage(userMessage,error.message,"error");}
+}
+document.getElementById("createForm").addEventListener("submit",async event=>{
+  event.preventDefault();createButton.disabled=true;showMessage(formMessage,"यूज़र बनाया जा रहा है…","");
+  const payload={fullName:document.getElementById("fullName").value.trim(),username:document.getElementById("username").value.trim(),role:document.getElementById("role").value,phone:document.getElementById("phone").value.trim(),password:document.getElementById("password").value};
+  try{
+    const result=await api("/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    event.target.reset();showMessage(formMessage,"यूज़र "+result.username+" सफलतापूर्वक बन गया।","success");await loadUsers();
+  }catch(error){showMessage(formMessage,error.message,"error");}
+  finally{createButton.disabled=false;}
+});
+document.getElementById("refreshButton").addEventListener("click",loadUsers);
+loadUsers();
+</script>
 </body>
 </html>
