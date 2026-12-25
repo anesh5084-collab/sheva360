@@ -224,6 +224,51 @@ app.get("/api/sho-users", requireAuth, requireRole("sho"), async (req, res, next
   }
 });
 
+app.post("/admin/users", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "");
+    const role = String(req.body.role || "");
+    const fullName = String(req.body.fullName || "").trim();
+    const phone = String(req.body.phone || "").trim();
+
+    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) {
+      return res.status(400).json({ error: "Username must be 3-50 characters and use letters, numbers, dot, underscore or hyphen." });
+    }
+    if (password.length < 8 || password.length > 200) {
+      return res.status(400).json({ error: "Password must be 8 to 200 characters." });
+    }
+    if (!["sho", "hcm", "user"].includes(role)) {
+      return res.status(400).json({ error: "Choose SHO, HCM or User role." });
+    }
+    if (fullName.length > 100 || phone.length > 20) {
+      return res.status(400).json({ error: "Name or phone is too long." });
+    }
+
+    const user = await User.create({
+      username,
+      passwordHash: await bcrypt.hash(password, 12),
+      role,
+      fullName,
+      phone,
+      isActive: true,
+      allowedForMap: false
+    });
+    res.status(201).json({
+      id: user._id,
+      username: user.username,
+      role: user.role,
+      fullName: user.fullName,
+      phone: user.phone,
+      isActive: user.isActive,
+      allowedForMap: user.allowedForMap
+    });
+  } catch (error) {
+    if (error && error.code === 11000) return res.status(409).json({ error: "That username already exists." });
+    next(error);
+  }
+});
+
 app.get("/admin/users", requireAuth, requireRole("admin"), async (req, res, next) => {
   try {
     const users = await User.find().select("username role fullName phone isActive allowedForMap createdAt");
