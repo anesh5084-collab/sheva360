@@ -1,110 +1,37 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Seva360 | Login</title>
-
-    <style>
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            height: 100vh;
-            background: linear-gradient(135deg, #0b5ed7, #084298);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .login-box {
-            background: white;
-            width: 340px;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-        }
-
-        .logo {
-            text-align: center;
-            font-size: 26px;
-            font-weight: bold;
-            color: #0b5ed7;
-            margin-bottom: 5px;
-        }
-
-        .subtitle {
-            text-align: center;
-            font-size: 13px;
-            color: #555;
-            margin-bottom: 25px;
-        }
-
-        label {
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        input {
-            width: 100%;
-            padding: 10px;
-            margin: 6px 0 16px;
-            border-radius: 6px;
-            border: 1px solid #ccc;
-            outline: none;
-        }
-
-        input:focus {
-            border-color: #0b5ed7;
-        }
-
-        button {
-            width: 100%;
-            padding: 12px;
-            background: #0b5ed7;
-            border: none;
-            border-radius: 6px;
-            color: white;
-            font-weight: bold;
-            cursor: pointer;
-            transition: 0.3s;
-        }
-
-        button:hover {
-            background: #084298;
-        }
-
-        .footer {
-            text-align: center;
-            font-size: 12px;
-            color: #777;
-            margin-top: 15px;
-        }
-    </style>
-    <link rel="manifest" href="/manifest.webmanifest">\n    <meta name="theme-color" content="#0b5ed7">\n</head>
-
-<body>
-
-    <div class="login-box">
-
-        <div class="logo">SEVA360</div>
-        <div class="subtitle">Police Support System</div>
-
-        <form method="POST" action="/login">
-
-            <label>Username</label>
-            <input type="text" name="username" placeholder="Enter username" required>
-
-            <label>Password</label>
-            <input type="password" name="password" placeholder="Enter password" required>
-
-            <button type="submit">LOGIN</button>
-
-        </form>
-
-        <div class="footer">
-            © Seva360 | Police Department
-        </div>
-
-    </div>
-
-    <script src="/offline-db.js"></script>\n    <script>\n      if ("serviceWorker" in navigator) {\n        window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));\n      }\n    </script>\n</body>
-</html>
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seva360 | Login & Registration</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:Arial,sans-serif;background:linear-gradient(135deg,#0b5ed7,#084298);display:flex;align-items:center;justify-content:center;padding:18px}.box{background:#fff;width:100%;max-width:440px;padding:24px;border-radius:14px;box-shadow:0 10px 28px #0003}.logo{text-align:center;color:#0b5ed7;font-size:27px;font-weight:bold}.sub{text-align:center;color:#667085;margin:5px 0 18px;font-size:13px}.tabs{display:flex;gap:8px;margin-bottom:16px}.tabs button{flex:1;padding:11px;border:0;border-radius:8px;background:#e8eef7;color:#173b65;font-weight:bold}.tabs button.active{background:#1456a0;color:white}.field{margin-bottom:11px}label{display:block;font-size:13px;font-weight:bold;margin-bottom:5px}input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:7px;font-size:15px;background:white}button.submit{width:100%;padding:12px;background:#0b5ed7;color:white;border:0;border-radius:7px;font-weight:bold;font-size:15px}.msg{font-size:13px;margin-top:12px;color:#b42318}.note{font-size:12px;color:#667085;margin:12px 0}.hidden{display:none}
+</style></head><body><main class="box"><div class="logo">SEVA360</div><div class="sub">Police Support System</div>
+<div class="tabs"><button id="loginTab" class="active" type="button">Login</button><button id="registerTab" type="button">नया Registration</button></div>
+<form id="loginForm" method="post" action="/login">
+<div class="field"><label>Username</label><input name="username" required autocomplete="username"></div>
+<div class="field"><label>Password</label><input name="password" type="password" required autocomplete="current-password"></div>
+<div class="field"><label>State</label><select name="state" id="loginState" required><option value="">State चुनें</option></select></div>
+<div class="field" id="loginDistrictWrap"><label>District</label><select name="district" id="loginDistrict"><option value="">पहले State चुनें</option></select></div>
+<div class="field" id="loginStationWrap"><label>Police Station</label><select name="policeStation" id="loginStation"><option value="">पहले District चुनें</option></select></div>
+<button class="submit">LOGIN</button></form>
+<form id="registerForm" class="hidden">
+<div class="field"><label>पूरा नाम *</label><input id="fullName" required maxlength="100"></div>
+<div class="field"><label>मोबाइल नंबर</label><input id="phone" maxlength="20" inputmode="tel"></div>
+<div class="field"><label>Role *</label><select id="role" required><option value="admin">Admin (District)</option><option value="sho">SHO (Police Station)</option><option value="user">User</option><option value="hcm">HCM</option><option value="reader">Reader</option></select></div>
+<div class="field"><label>State *</label><select id="regState" required><option value="">State चुनें</option></select></div>
+<div class="field" id="regDistrictWrap"><label>District *</label><select id="regDistrict" required><option value="">पहले State चुनें</option></select></div>
+<div class="field" id="regStationWrap"><label>Police Station *</label><select id="regStation" required><option value="">पहले District चुनें</option></select></div>
+<div class="field"><label>Username *</label><input id="regUsername" required minlength="3" maxlength="50" pattern="[A-Za-z0-9._-]+"></div>
+<div class="field"><label>Password (कम से कम 8 अक्षर) *</label><input id="regPassword" type="password" required minlength="8" maxlength="200"></div>
+<p class="note">Registration के बाद आपका अकाउंट संबंधित अधिकारी की मंजूरी मिलने तक Pending रहेगा। यह अभी नमूना State/District/Police Station सूची है।</p>
+<button class="submit" id="regSubmit">Registration भेजें</button></form><div id="message" class="msg" role="status"></div>
+</main><script>
+let catalog={};
+const $=id=>document.getElementById(id);
+function fill(select,values,placeholder){select.replaceChildren(new Option(placeholder,""));(values||[]).forEach(v=>select.add(new Option(v,v)))}
+function setup(prefix){const state=$(prefix+"State"),district=$(prefix+"District"),station=$(prefix+"Station");state.addEventListener("change",()=>{fill(district,Object.keys(catalog[state.value]||{}),"District चुनें");fill(station,[],"पहले District चुनें")});district.addEventListener("change",()=>fill(station,catalog[state.value]?.[district.value]||[],"Police Station चुनें"))}
+function roleFields(){const role=$("role").value;const districtNeeded=role!=="administration";const stationNeeded=["sho","user","hcm","reader"].includes(role);$("regDistrictWrap").classList.toggle("hidden",!districtNeeded);$("regStationWrap").classList.toggle("hidden",!stationNeeded);$("regDistrict").required=districtNeeded;$("regStation").required=stationNeeded}
+$("loginTab").onclick=()=>{$("loginForm").classList.remove("hidden");$("registerForm").classList.add("hidden");$("loginTab").classList.add("active");$("registerTab").classList.remove("active");$("message").textContent=""};
+$("registerTab").onclick=()=>{$("registerForm").classList.remove("hidden");$("loginForm").classList.add("hidden");$("registerTab").classList.add("active");$("loginTab").classList.remove("active");$("message").textContent=""};
+$("role").onchange=roleFields;
+(async()=>{try{const r=await fetch("/api/locations");catalog=await r.json();const states=Object.keys(catalog);fill($("loginState"),states,"State चुनें");fill($("regState"),states,"State चुनें");setup("login");setup("reg");roleFields()}catch(e){$("message").textContent="Location सूची लोड नहीं हुई।"}})();
+$("loginForm").onsubmit=e=>{const d=$("loginDistrict").value,s=$("loginStation").value;if(!$("loginState").value){e.preventDefault();$("message").textContent="State चुनें।"}else if(!$("loginDistrictWrap").classList.contains("hidden")&&!d){e.preventDefault();$("message").textContent="District चुनें।"}else if(!$("loginStationWrap").classList.contains("hidden")&&!s){e.preventDefault();$("message").textContent="Police Station चुनें।"}};
+$("registerForm").onsubmit=async e=>{e.preventDefault();$("regSubmit").disabled=true;$("message").textContent="Registration भेजा जा रहा है…";try{const r=await fetch("/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fullName:$("fullName").value.trim(),phone:$("phone").value.trim(),role:$("role").value,state:$("regState").value,district:$("regDistrict").value,policeStation:$("regStation").value,username:$("regUsername").value.trim(),password:$("regPassword").value})});const d=await r.json();if(!r.ok)throw Error(d.error||"Registration failed");$("message").textContent="Registration जमा हो गया। संबंधित अधिकारी की मंजूरी के बाद Login कर सकेंगे।";e.target.reset();roleFields()}catch(x){$("message").textContent=x.message}finally{$("regSubmit").disabled=false}};
+</script></body></html>
