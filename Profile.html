@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Profile | Seva360</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:Arial,sans-serif;color:#172536;background:#f2f5f9}
+body{margin:0;min-height:100vh;background:#f2f5f9}
+header{background:#102d4b;color:#fff;padding:18px 16px;box-shadow:0 3px 12px #102d4b22}
+header .top{max-width:760px;margin:auto;display:flex;align-items:center;gap:12px}
+.back{border:1px solid #ffffff55;color:#fff;background:#ffffff12;border-radius:10px;padding:9px 12px;font-size:18px;text-decoration:none}
+h1{font-size:20px;margin:0}
+header p{font-size:12px;margin:4px 0 0;color:#d7e5f4}
+main{max-width:760px;margin:20px auto;padding:0 14px 32px}
+.card{background:#fff;border:1px solid #e4eaf1;border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 5px 18px #1936530a}
+.eyebrow{font-size:12px;color:#52708d;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.person{display:flex;align-items:center;gap:14px;margin:12px 0 18px}
+.avatar{width:58px;height:58px;border-radius:18px;background:#e8f2ff;display:grid;place-items:center;font-size:28px}
+.name{font-size:20px;font-weight:700;margin:0 0 5px}
+.role{display:inline-block;background:#e9f2ff;color:#174b7a;padding:5px 9px;border-radius:20px;font-size:12px}
+.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.detail{background:#f7f9fc;border-radius:10px;padding:11px;min-width:0}
+.detail small{display:block;color:#718096;font-size:11px;margin-bottom:5px}
+.detail strong{font-size:14px;overflow-wrap:anywhere}
+.note{border-left:4px solid #2d79bd;background:#f2f7fd}
+.note-text{white-space:pre-wrap;line-height:1.65;font-size:15px;margin:12px 0 6px}
+.muted{color:#748295;font-size:13px}
+textarea{width:100%;min-height:125px;resize:vertical;border:1px solid #ccd7e3;border-radius:10px;padding:12px;font:14px Arial;line-height:1.5;outline:none}
+textarea:focus{border-color:#2d79bd;box-shadow:0 0 0 3px #2d79bd1a}
+.counter{text-align:right;font-size:11px;color:#748295;margin:5px 0 12px}
+button{border:0;border-radius:10px;background:#1768a8;color:white;padding:12px 16px;font-weight:700;font-size:14px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.status{font-size:13px;margin-top:10px;color:#176b42}
+.empty{padding:18px;text-align:center;color:#718096;background:#f7f9fc;border-radius:12px;line-height:1.6}
+@media(max-width:480px){main{margin-top:14px}.card{padding:15px}.details{gap:8px}.detail{padding:10px}.name{font-size:18px}}
+</style>
+</head>
+<body>
+<header><div class="top">
+<a class="back" href="javascript:history.back()" aria-label="वापस जाएँ">←</a>
+<div><h1>👤 प्रोफाइल</h1><p>Seva360 • परिचय और संदेश</p></div>
+</div></header>
+<main>
+<section class="card" id="profileCard">
+<div class="eyebrow" id="profileHeading">प्रोफाइल जानकारी</div>
+<div class="empty">प्रोफाइल लोड हो रही है…</div>
+</section>
+<section class="card note" id="adminNoteCard" hidden>
+<div class="eyebrow">📢 Admin का संदेश / विचार</div>
+<div class="note-text" id="adminMessage"></div>
+<div class="muted" id="messageDate"></div>
+</section>
+<section class="card" id="messageEditor" hidden>
+<div class="eyebrow">✍️ अपना संदेश साझा करें</div>
+<p class="muted">यह संदेश आपके अंतर्गत आने वाले SHO, User, HCM और Reader को उनकी प्रोफाइल पर दिखाई देगा।</p>
+<textarea id="messageInput" maxlength="2000" placeholder="यहाँ अपने विचार, संदेश या जरूरी सूचना लिखें…"></textarea>
+<div class="counter"><span id="charCount">0</span>/2000</div>
+<button id="saveMessage" type="button">संदेश प्रकाशित करें</button>
+<div class="status" id="saveStatus" role="status"></div>
+</section>
+</main>
+<script>
+const roleNames={administration:"Administration",admin:"Admin",sho:"थाना प्रभारी (SHO)",hcm:"HCM",user:"User",reader:"Reader"};
+const $=id=>document.getElementById(id);
+function detail(label,value){return '<div class="detail"><small>'+label+'</small><strong>'+escapeHtml(value||"उपलब्ध नहीं")+'</strong></div>'}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderProfile(data){
+ const person=data.profile;
+ const card=$("profileCard");
+ if(!person){
+   card.innerHTML='<div class="eyebrow">प्रोफाइल जानकारी</div><div class="empty">आपके खाते के साथ संबंधित SHO की प्रोफाइल अभी लिंक नहीं है। कृपया अपने Admin/SHO से संपर्क करें।</div>';
+ }else{
+   const title=person.role==="sho"?"आपके थाना प्रभारी की प्रोफाइल":person.role==="admin"?"Admin प्रोफाइल":person.role==="administration"?"Administration प्रोफाइल":"प्रोफाइल जानकारी";
+   $("profileHeading").textContent=title;
+   card.innerHTML='<div class="eyebrow">'+title+'</div><div class="person"><div class="avatar">👮</div><div><p class="name">'+escapeHtml(person.fullName||person.username)+'</p><span class="role">'+escapeHtml(roleNames[person.role]||person.role)+'</span></div></div><div class="details">'+detail("पूरा नाम",person.fullName)+detail("यूज़र ID",person.username)+detail("मोबाइल नंबर",person.phone)+detail("राज्य",person.state)+detail("जिला",person.district)+detail("थाना",person.policeStation)+'</div>';
+ }
+ if(data.admin && data.admin.message){
+   $("adminNoteCard").hidden=false;
+   $("adminMessage").textContent=data.admin.message;
+   $("messageDate").textContent=data.admin.updatedAt?"अपडेट: "+new Date(data.admin.updatedAt).toLocaleString("hi-IN"):"";
+ }else if(data.admin){
+   $("adminNoteCard").hidden=false;
+   $("adminMessage").textContent="Admin ने अभी कोई संदेश साझा नहीं किया है।";
+   $("messageDate").textContent="";
+ }
+ if(data.canShareMessage){
+   $("messageEditor").hidden=false;
+   $("messageInput").value=data.admin?.message||"";
+   updateCount();
+ }
+}
+function updateCount(){$("charCount").textContent=$("messageInput").value.length}
+$("messageInput").addEventListener("input",updateCount);
+async function loadProfile(){
+ try{
+  const response=await fetch("/api/profile",{credentials:"same-origin",headers:{"Accept":"application/json"}});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"प्रोफाइल लोड नहीं हो सकी।");
+  renderProfile(data);
+ }catch(error){
+  $("profileCard").innerHTML='<div class="empty">'+escapeHtml(error.message)+'<br>कृपया पेज Refresh करें।</div>';
+ }
+}
+$("saveMessage").addEventListener("click",async()=>{
+ const button=$("saveMessage"),status=$("saveStatus");
+ button.disabled=true;status.textContent="सेव हो रहा है…";
+ try{
+  const response=await fetch("/api/profile/message",{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({message:$("messageInput").value})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"संदेश सेव नहीं हुआ।");
+  status.textContent=data.message||"संदेश सेव हो गया।";
+  await loadProfile();
+  status.textContent="संदेश सफलतापूर्वक प्रकाशित हो गया।";
+ }catch(error){status.textContent=error.message;status.style.color="#b42318"}
+ finally{button.disabled=false}
+});
+loadProfile();
+</script>
+</body>
+</html>
