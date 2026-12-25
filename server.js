@@ -527,6 +527,37 @@ app.post("/login", loginLimiter, async (req, res, next) => {
   }
 });
 
+// Account deletion: users may delete only their own account; supervisors may delete accounts in their hierarchy.
+app.post("/api/account/delete-self", requireAuth, async (req, res, next) => {
+  try {
+    const password = String(req.body.password || "");
+    const account = await User.findById(req.user._id).select("+passwordHash");
+    if (!account || !await bcrypt.compare(password, account.passwordHash)) {
+      return res.status(403).json({ error: "Password is incorrect. Account was not deleted." });
+    }
+    await User.deleteOne({ _id: account._id });
+    req.session.destroy(() => {});
+    res.clearCookie("seva360.sid", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+    res.json({ success: true, message: "Account deleted. You may register again." });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/accounts/:id", requireAuth, requireRole("administration", "admin", "sho"), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Invalid account id." });
+    const target = await User.findById(req.params.id);
+    if (!target) return res.status(404).json({ error: "Account not found." });
+    const permitted = req.user.role === "administration"
+      ? target.role === "admin" && target.state === req.user.state
+      : req.user.role === "admin"
+        ? target.role === "sho" && target.state === req.user.state && target.district === req.user.district && (!target.adminId || String(target.adminId) === String(req.user._id))
+        : ["user", "hcm", "reader"].includes(target.role) && target.state === req.user.state && target.district === req.user.district && target.policeStation === req.user.policeStation && (!target.shoId || String(target.shoId) === String(req.user._id));
+    if (!permitted) return res.status(403).json({ error: "You cannot delete an account outside your hierarchy." });
+    await User.deleteOne({ _id: target._id });
+    res.json({ success: true, message: "Account deleted." });
+  } catch (error) { next(error); }
+});
+
 app.post("/logout", requireAuth, (req, res) => {
   req.session.destroy((error) => {
     if (error) return res.status(500).json({ error: "Could not log out." });
