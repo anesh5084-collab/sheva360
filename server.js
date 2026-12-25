@@ -385,6 +385,48 @@ app.post("/api/contacts/sync", requireAuth, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// One-time first-admin setup. Remove ADMIN_SETUP_TOKEN from Render after use.
+app.get("/setup/first-admin", async (req, res, next) => {
+  try {
+    if (!process.env.ADMIN_SETUP_TOKEN) {
+      return res.status(404).send("Setup is disabled.");
+    }
+    const adminExists = await User.exists({ role: "admin" });
+    if (adminExists) return res.status(410).send("An administrator already exists. Setup is closed.");
+    res.type("html").send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seva360 first admin setup</title><body style="font-family:Arial;max-width:420px;margin:40px auto;padding:16px"><h2>Create first Seva360 admin</h2><form method="post" action="/setup/first-admin"><label>Setup token</label><input name="token" type="password" required style="display:block;width:100%;padding:10px;margin:8px 0 16px"><label>New admin password (minimum 12 characters)</label><input name="password" type="password" minlength="12" required style="display:block;width:100%;padding:10px;margin:8px 0 16px"><button type="submit" style="padding:12px 20px">Create admin1</button></form></body></html>`);
+  } catch (error) { next(error); }
+});
+
+app.post("/setup/first-admin", async (req, res, next) => {
+  try {
+    const expected = process.env.ADMIN_SETUP_TOKEN || "";
+    const supplied = String(req.body.token || "");
+    const crypto = require("crypto");
+    const a = Buffer.from(expected);
+    const b = Buffer.from(supplied);
+    const tokenValid = expected.length >= 32 && a.length === b.length && crypto.timingSafeEqual(a, b);
+    if (!tokenValid) return res.status(403).send("Invalid setup token.");
+    const adminExists = await User.exists({ role: "admin" });
+    if (adminExists) return res.status(410).send("An administrator already exists. Setup is closed.");
+    const password = String(req.body.password || "");
+    if (password.length < 12 || password.length > 200) {
+      return res.status(400).send("Password must be 12 to 200 characters.");
+    }
+    await User.create({
+      username: "admin1",
+      passwordHash: await bcrypt.hash(password, 12),
+      role: "admin",
+      fullName: "Seva360 Administrator",
+      isActive: true,
+      allowedForMap: false
+    });
+    res.status(201).send("Admin account admin1 created. Remove ADMIN_SETUP_TOKEN from Render Environment now, then sign in.");
+  } catch (error) {
+    if (error && error.code === 11000) return res.status(409).send("admin1 already exists.");
+    next(error);
+  }
+});
+
 app.use((req, res) => res.status(404).send("Page not found."));
 
 app.use((error, req, res, next) => {
