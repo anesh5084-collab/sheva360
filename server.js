@@ -450,7 +450,7 @@ async function requireAuth(req, res, next) {
     }
 
     const user = await User.findById(req.session.userId).select(
-      "username role fullName phone isActive allowedForMap location adminId state district policeStation approvalStatus approvedBy rejectedReason profileMessage profileMessageUpdatedAt"
+      "username role fullName phone isActive allowedForMap location adminId state district policeStation approvalStatus approvedBy rejectedReason profileMessage profileMessageUpdatedAt profileThought profileThoughtUpdatedAt expertise"
     );
 
     if (!user || !user.isActive || user.approvalStatus === "pending" || user.approvalStatus === "rejected") {
@@ -623,60 +623,45 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 
 
- // Profile details and Admin's shared note. All records are scoped to the logged-in user's hierarchy.
+ // Role-based profiles, SHO thought and each member's self-reported expertise.
 app.get("/api/profile", requireAuth, async (req, res, next) => {
   try {
-    const fields = "_id username role fullName phone state district policeStation profileMessage profileMessageUpdatedAt adminId shoId";
-    const actor = await User.findById(req.user._id).select(fields).lean();
-    if (!actor) return res.status(404).json({ error: "Profile not found." });
-
-    let profile = actor;
-    let admin = null;
-
-    if (["user", "hcm", "reader"].includes(actor.role)) {
-      profile = actor.shoId
-        ? await User.findOne({ _id: actor.shoId, role: "sho", isActive: true, approvalStatus: "approved" }).select(fields).lean()
-        : null;
+    const fields = "_id username role fullName phone state district policeStation profileThought profileThoughtUpdatedAt expertise adminId shoId";
+    const me = await User.findById(req.user._id).select(fields).lean();
+    if (!me) return res.status(404).json({ error: "Profile not found." });
+    let sho = me.role === "sho" ? me : null;
+    if (["user", "hcm", "reader"].includes(me.role) && me.shoId) {
+      sho = await User.findOne({ _id: me.shoId, role: "sho", isActive: true, approvalStatus: "approved" }).select(fields).lean();
     }
-
-    if (actor.role === "admin") {
-      admin = actor;
-    } else if (profile && profile.adminId) {
-      admin = await User.findOne({ _id: profile.adminId, role: "admin", isActive: true }).select(fields).lean();
-    }
-
-    const publicProfile = (person) => person ? {
-      fullName: person.fullName || "",
-      username: person.username || "",
-      role: person.role,
-      phone: person.phone || "",
-      state: person.state || "",
-      district: person.district || "",
-      policeStation: person.policeStation || ""
+    const publicProfile = person => person ? {
+      fullName: person.fullName || "", username: person.username || "", role: person.role,
+      phone: person.phone || "", state: person.state || "", district: person.district || "",
+      policeStation: person.policeStation || "", expertise: person.expertise || ""
     } : null;
-
     res.json({
-      viewerRole: actor.role,
-      profile: publicProfile(profile),
-      admin: admin ? {
-        profile: publicProfile(admin),
-        message: admin.profileMessage || "",
-        updatedAt: admin.profileMessageUpdatedAt || null
-      } : null,
-      canShareMessage: actor.role === "admin"
+      viewerRole: me.role, me: publicProfile(me), sho: publicProfile(sho),
+      shoThought: sho ? sho.profileThought || "" : "",
+      shoThoughtUpdatedAt: sho ? sho.profileThoughtUpdatedAt || null : null,
+      canWriteThought: me.role === "sho"
     });
   } catch (error) { next(error); }
 });
 
-app.put("/api/profile/message", requireAuth, requireRole("admin"), async (req, res, next) => {
+app.put("/api/profile/expertise", requireAuth, async (req, res, next) => {
   try {
-    const message = String(req.body.message || "").trim();
-    if (message.length > 2000) return res.status(400).json({ error: "संदेश अधिकतम 2000 अक्षरों का हो सकता है।" });
-    await User.updateOne(
-      { _id: req.user._id, role: "admin" },
-      { $set: { profileMessage: message, profileMessageUpdatedAt: message ? new Date() : null } }
-    );
-    res.json({ success: true, message: "आपका संदेश प्रोफाइल पर अपडेट हो गया है।" });
+    const expertise = String(req.body.expertise || "").trim();
+    if (expertise.length > 1200) return res.status(400).json({ error: "कार्य-कुशलता अधिकतम 1200 अक्षरों की हो सकती है।" });
+    await User.updateOne({ _id: req.user._id }, { $set: { expertise } });
+    res.json({ success: true, message: "आपकी कार्य-कुशलता सेव हो गई है।" });
+  } catch (error) { next(error); }
+});
+
+app.put("/api/profile/thought", requireAuth, requireRole("sho"), async (req, res, next) => {
+  try {
+    const thought = String(req.body.thought || "").trim();
+    if (thought.length > 2000) return res.status(400).json({ error: "विचार अधिकतम 2000 अक्षरों का हो सकता है।" });
+    await User.updateOne({ _id: req.user._id, role: "sho" }, { $set: { profileThought: thought, profileThoughtUpdatedAt: thought ? new Date() : null } });
+    res.json({ success: true, message: "आपका विचार सभी संबंधित सदस्यों के लिए प्रकाशित हो गया है।" });
   } catch (error) { next(error); }
 });
 
