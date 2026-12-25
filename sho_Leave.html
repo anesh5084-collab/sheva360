@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leave Application | Seva360</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172536;font-family:Arial,sans-serif}header{background:#102d4b;color:#fff;padding:16px}header .inner,main{max-width:850px;margin:auto}h1{font-size:20px;margin:0}header p{font-size:12px;color:#d5e5f4;margin:5px 0 0}main{padding:16px 12px 32px}.panel{background:#fff;border:1px solid #e1e8f0;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 4px 15px #102d4b0b}h2{font-size:17px;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{min-width:0}.field.full{grid-column:1/-1}label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px;font:14px Arial;background:#fff;color:#172536}textarea{min-height:88px;resize:vertical}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:9px;padding:12px 15px;background:#1768a8;color:white;font-weight:700;font-size:14px}button.secondary{background:#e8eef5;color:#173b5b}button:disabled{opacity:.5}.hint{font-size:12px;color:#64748b;line-height:1.5}.paper{border:1px solid #d8e0e9;padding:28px 25px;min-height:440px;background:white;color:#111;line-height:1.75}.paper[contenteditable=true]{outline:2px dashed #b9d5eb;outline-offset:3px}.paper h2{text-align:center;text-decoration:underline;font-size:18px;margin:0 0 24px}.paper .date{text-align:right}.paper .subject{font-weight:bold;margin:16px 0}.paper p{margin:10px 0}.paper .sign{margin-top:36px;text-align:right}.hidden{display:none}.status{font-size:13px;color:#176b42;margin-top:8px}@media(max-width:520px){.grid{grid-template-columns:1fr}.panel{padding:13px}.paper{padding:20px 15px;font-size:14px}}@media print{body{background:white}.no-print,header,.form-panel{display:none!important}main{padding:0;max-width:none}.panel{border:0;box-shadow:none;padding:0;margin:0}.paper{border:0;padding:12mm 14mm;min-height:0;outline:0!important;font-size:12pt}}
+</style></head><body>
+<header><div class="inner"><h1>📝 अवकाश आवेदन पत्र</h1><p>Seva360 • आवेदन तैयार करें, जाँचें, संशोधन करें और प्रिंट लें</p></div></header>
+<main>
+<section class="panel form-panel no-print"><h2>आवेदन की जानकारी भरें</h2>
+<div class="grid">
+<div class="field"><label for="name">आवेदक का नाम</label><input id="name" maxlength="100" placeholder="पूरा नाम"></div>
+<div class="field"><label for="designation">पद / रैंक</label><input id="designation" maxlength="80" placeholder="जैसे आरक्षक / HCM / SHO"></div>
+<div class="field"><label for="station">थाना / कार्यालय</label><input id="station" maxlength="120" placeholder="थाना / कार्यालय"></div>
+<div class="field"><label for="to">किस अधिकारी को</label><input id="to" maxlength="120" value="श्रीमान थाना प्रभारी महोदय"></div>
+<div class="field"><label for="type">अवकाश का प्रकार</label><select id="type"><option>आकस्मिक अवकाश</option><option>अर्जित अवकाश</option><option>चिकित्सा अवकाश</option><option>विशेष अवकाश</option><option>अन्य</option></select></div>
+<div class="field"><label for="days">कुल दिन</label><input id="days" readonly placeholder="तारीख चुनें"></div>
+<div class="field"><label for="from">अवकाश प्रारंभ</label><input id="from" type="date"></div>
+<div class="field"><label for="until">अवकाश समाप्त</label><input id="until" type="date"></div>
+<div class="field full"><label for="reason">अवकाश का कारण</label><textarea id="reason" maxlength="1200" placeholder="अवकाश लेने का कारण लिखें"></textarea></div>
+<div class="field full"><label for="address">अवकाश अवधि में पता / संपर्क</label><textarea id="address" maxlength="500" placeholder="पता और मोबाइल नंबर (यदि देना चाहें)"></textarea></div>
+<div class="field full"><label for="extra">अन्य विवरण (वैकल्पिक)</label><textarea id="extra" maxlength="500" placeholder="कोई अतिरिक्त जानकारी"></textarea></div>
+</div><div class="actions"><button id="previewBtn">आवेदन का पूर्वावलोकन</button><button class="secondary" id="resetBtn" type="button">फॉर्म साफ करें</button></div>
+<p class="hint">आपकी जानकारी इस पेज पर आवेदन तैयार करने के लिए इस्तेमाल होगी। इसे सर्वर पर जमा या सेव नहीं किया जाता।</p>
+</section>
+<section class="panel hidden" id="previewPanel"><h2 class="no-print">आवेदन का पूर्वावलोकन</h2><p class="hint no-print">नीचे आवेदन के पाठ पर टैप करके सीधे बदलाव कर सकते हैं। प्रिंट या कॉपी करने से पहले एक बार जाँच लें।</p>
+<div id="paper" class="paper" contenteditable="true" spellcheck="false"></div>
+<div class="actions no-print"><button id="copyBtn">आवेदन कॉपी करें</button><button id="printBtn">प्रिंट / PDF सेव करें</button><button class="secondary" id="backBtn">फॉर्म में बदलाव करें</button></div><div class="status no-print" id="status" role="status"></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+const fields=["name","designation","station","to","type","from","until","reason","address","extra"];
+function val(id){return $(id).value.trim()}
+function dateText(v){if(!v)return "";const [y,m,d]=v.split("-");return d+"/"+m+"/"+y}
+function calcDays(){const a=val("from"),b=val("until");if(!a||!b){$("days").value="";return}const x=new Date(a+"T00:00:00"),y=new Date(b+"T00:00:00");const n=Math.round((y-x)/86400000)+1;$("days").value=n>0?n+" दिन":"तारीख जाँचें"}
+$("from").addEventListener("change",calcDays);$("until").addEventListener("change",calcDays);
+$("previewBtn").addEventListener("click",()=>{
+ if(!val("name")||!val("from")||!val("until")||!val("reason")){alert("कृपया नाम, अवकाश की दोनों तारीखें और कारण भरें।");return}
+ const a=new Date(val("from")+"T00:00:00"),b=new Date(val("until")+"T00:00:00");if(b<a){alert("अवकाश समाप्ति की तारीख प्रारंभ तारीख से पहले नहीं हो सकती।");return}
+ const safe=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const extra=val("extra")?'<p><b>अन्य विवरण:</b> '+safe(val("extra"))+'</p>':"";
+ $("paper").innerHTML='<div class="date">दिनांक: '+new Date().toLocaleDateString("hi-IN")+'</div><h2>अवकाश हेतु आवेदन पत्र</h2><p>सेवा में,<br>'+safe(val("to")||"श्रीमान अधिकारी महोदय")+'</p><p><b>विषय:</b> '+safe(val("type"))+' हेतु आवेदन पत्र।</p><p>महोदय,<br>सविनय निवेदन है कि मैं <b>'+safe(val("name"))+'</b>, पद <b>'+safe(val("designation")||"—")+'</b>, थाना/कार्यालय <b>'+safe(val("station")||"—")+'</b> में पदस्थ हूँ। मुझे '+dateText(val("from"))+' से '+dateText(val("until"))+' तक कुल <b>'+$("days").value+'</b> का '+safe(val("type"))+' आवश्यक है।</p><p><b>कारण:</b> '+safe(val("reason"))+'</p><p><b>अवकाश अवधि का पता/संपर्क:</b> '+safe(val("address")||"—")+'</p>'+extra+'<p>अतः श्रीमान जी से निवेदन है कि कृपया उपरोक्त अवधि का अवकाश स्वीकृत करने की कृपा करें।</p><p>धन्यवाद।</p><div class="sign">भवदीय,<br><b>'+safe(val("name"))+'</b><br>'+safe(val("designation")||"")+'<br>'+safe(val("station")||"")+'</div>';
+ $("previewPanel").classList.remove("hidden");$("status").textContent="";$("previewPanel").scrollIntoView({behavior:"smooth"});
+});
+$("backBtn").addEventListener("click",()=>{$("previewPanel").classList.add("hidden");$("form-panel")?.scrollIntoView?.({behavior:"smooth"});window.scrollTo({top:0,behavior:"smooth"})});
+$("copyBtn").addEventListener("click",async()=>{const text=$("paper").innerText;try{await navigator.clipboard.writeText(text);$("status").textContent="आवेदन कॉपी हो गया।"}catch(e){const range=document.createRange();range.selectNodeContents($("paper"));const sel=getSelection();sel.removeAllRanges();sel.addRange(range);$("status").textContent="आवेदन चुना गया है। अब Copy करें।"}});
+$("printBtn").addEventListener("click",()=>window.print());
+$("resetBtn").addEventListener("click",()=>{fields.forEach(id=>$(id).value="");$("days").value="";$("previewPanel").classList.add("hidden")});
+async function autofill(){try{const r=await fetch("/api/me",{credentials:"same-origin"});if(!r.ok)return;const d=await r.json();$("name").value=d.fullName||"";$("station").value=d.policeStation||"";const roles={sho:"थाना प्रभारी (SHO)",hcm:"HCM",user:"पुलिस कर्मचारी",reader:"Reader",admin:"Admin"};$("designation").value=roles[d.role]||d.role||"";}catch(e){}}
+autofill();
+</script></body></html>
