@@ -50,13 +50,387 @@ app.use(
 
 
 const LOCATION_CATALOG = {
+  "Andhra Pradesh": {
+    "Anantapur": [
+      "Anantapur One Town",
+      "Anantapur Two Town"
+    ],
+    "Visakhapatnam": [
+      "MVP Colony",
+      "Gajuwaka"
+    ]
+  },
+  "Arunachal Pradesh": {
+    "Itanagar Capital Complex": [
+      "Itanagar",
+      "Naharlagun"
+    ],
+    "Papum Pare": [
+      "Doimukh",
+      "Sagalee"
+    ]
+  },
+  "Assam": {
+    "Kamrup Metropolitan": [
+      "Dispur",
+      "Paltan Bazar"
+    ],
+    "Dibrugarh": [
+      "Dibrugarh Sadar",
+      "Chabua"
+    ]
+  },
+  "Bihar": {
+    "Patna": [
+      "Kotwali",
+      "Gandhi Maidan"
+    ],
+    "Gaya": [
+      "Civil Lines",
+      "Rampur"
+    ]
+  },
+  "Chhattisgarh": {
+    "Raipur": [
+      "Civil Lines",
+      "Telibandha"
+    ],
+    "Durg": [
+      "Durg",
+      "Bhilai Nagar"
+    ]
+  },
+  "Goa": {
+    "North Goa": [
+      "Panaji",
+      "Mapusa"
+    ],
+    "South Goa": [
+      "Margao",
+      "Vasco"
+    ]
+  },
+  "Gujarat": {
+    "Ahmedabad": [
+      "Navrangpura",
+      "Maninagar"
+    ],
+    "Surat": [
+      "Adajan",
+      "Varachha"
+    ]
+  },
+  "Haryana": {
+    "Gurugram": [
+      "Sector 14",
+      "Cyber City"
+    ],
+    "Faridabad": [
+      "Central",
+      "NIT"
+    ]
+  },
+  "Himachal Pradesh": {
+    "Shimla": [
+      "Sadar",
+      "New Shimla"
+    ],
+    "Kangra": [
+      "Dharamshala",
+      "Palampur"
+    ]
+  },
+  "Jharkhand": {
+    "Ranchi": [
+      "Kotwali",
+      "Lalpur"
+    ],
+    "Dhanbad": [
+      "Bank More",
+      "Saraidhela"
+    ]
+  },
+  "Karnataka": {
+    "Bengaluru Urban": [
+      "Cubbon Park",
+      "Indiranagar"
+    ],
+    "Mysuru": [
+      "Devaraja",
+      "Nazarbad"
+    ]
+  },
+  "Kerala": {
+    "Thiruvananthapuram": [
+      "Museum",
+      "Fort"
+    ],
+    "Ernakulam": [
+      "Central",
+      "Kalamassery"
+    ]
+  },
   "Madhya Pradesh": {
-    "Bhopal": ["Jahangirabad", "TT Nagar", "MP Nagar", "Kolar"],
-    "Indore": ["Tukoganj", "Vijay Nagar", "Lasudia"]
+    "Bhopal": [
+      "Jahangirabad",
+      "TT Nagar",
+      "MP Nagar",
+      "Kolar"
+    ],
+    "Indore": [
+      "Tukoganj",
+      "Vijay Nagar",
+      "Lasudia"
+    ],
+    "Jabalpur": [
+      "Kotwali",
+      "Civil Lines"
+    ],
+    "Gwalior": [
+      "Inderganj",
+      "Thatipur"
+    ]
+  },
+  "Maharashtra": {
+    "Mumbai City": [
+      "Colaba",
+      "Azad Maidan"
+    ],
+    "Pune": [
+      "Shivajinagar",
+      "Koregaon Park"
+    ],
+    "Nagpur": [
+      "Sitabuldi",
+      "Sadar"
+    ]
+  },
+  "Manipur": {
+    "Imphal West": [
+      "Imphal",
+      "Lamphel"
+    ],
+    "Imphal East": [
+      "Porompat",
+      "Heingang"
+    ]
+  },
+  "Meghalaya": {
+    "East Khasi Hills": [
+      "Laitumkhrah",
+      "Sadar"
+    ],
+    "West Garo Hills": [
+      "Tura",
+      "Rongram"
+    ]
+  },
+  "Mizoram": {
+    "Aizawl": [
+      "Aizawl",
+      "Bawngkawn"
+    ],
+    "Lunglei": [
+      "Lunglei",
+      "Hnahthial"
+    ]
+  },
+  "Nagaland": {
+    "Kohima": [
+      "Kohima North",
+      "Kohima South"
+    ],
+    "Dimapur": [
+      "Dimapur",
+      "East Police Station"
+    ]
+  },
+  "Odisha": {
+    "Khordha": [
+      "Capital",
+      "Khandagiri"
+    ],
+    "Cuttack": [
+      "Cantonment",
+      "Mangalabag"
+    ]
+  },
+  "Punjab": {
+    "Amritsar": [
+      "Civil Lines",
+      "Sultanwind"
+    ],
+    "Ludhiana": [
+      "Division No. 5",
+      "Sarabha Nagar"
+    ]
+  },
+  "Rajasthan": {
+    "Jaipur": [
+      "Ashok Nagar",
+      "Vidhayakpuri"
+    ],
+    "Jodhpur": [
+      "Sardarpura",
+      "Shastri Nagar"
+    ]
+  },
+  "Sikkim": {
+    "Gangtok": [
+      "Sadar",
+      "Deorali"
+    ],
+    "Namchi": [
+      "Namchi",
+      "Jorethang"
+    ]
+  },
+  "Tamil Nadu": {
+    "Chennai": [
+      "Egmore",
+      "Adyar"
+    ],
+    "Coimbatore": [
+      "Race Course",
+      "Peelamedu"
+    ]
+  },
+  "Telangana": {
+    "Hyderabad": [
+      "Abids",
+      "Banjara Hills"
+    ],
+    "Warangal": [
+      "Hanamkonda",
+      "Warangal"
+    ]
+  },
+  "Tripura": {
+    "West Tripura": [
+      "West Agartala",
+      "East Agartala"
+    ],
+    "Dhalai": [
+      "Ambassa",
+      "Gandacherra"
+    ]
   },
   "Uttar Pradesh": {
-    "Kanpur Nagar": ["Kotwali", "Swaroop Nagar", "Govind Nagar", "Kalyanpur"],
-    "Lucknow": ["Hazratganj", "Gomti Nagar", "Aliganj"]
+    "Kanpur Nagar": [
+      "Kotwali",
+      "Swaroop Nagar",
+      "Govind Nagar",
+      "Kalyanpur"
+    ],
+    "Lucknow": [
+      "Hazratganj",
+      "Gomti Nagar",
+      "Aliganj"
+    ],
+    "Varanasi": [
+      "Chetganj",
+      "Bhelupur"
+    ],
+    "Prayagraj": [
+      "Civil Lines",
+      "Dhoomanganj"
+    ]
+  },
+  "Uttarakhand": {
+    "Dehradun": [
+      "Dalanwala",
+      "Rajpur"
+    ],
+    "Haridwar": [
+      "Jwalapur",
+      "Ranipur"
+    ]
+  },
+  "West Bengal": {
+    "Kolkata": [
+      "Park Street",
+      "Bhowanipore"
+    ],
+    "Howrah": [
+      "Howrah",
+      "Shibpur"
+    ]
+  },
+  "Andaman and Nicobar Islands": {
+    "South Andaman": [
+      "Aberdeen",
+      "Chatham"
+    ],
+    "North and Middle Andaman": [
+      "Mayabunder",
+      "Rangat"
+    ]
+  },
+  "Chandigarh": {
+    "Chandigarh": [
+      "Sector 17",
+      "Sector 34"
+    ]
+  },
+  "Dadra and Nagar Haveli and Daman and Diu": {
+    "Dadra and Nagar Haveli": [
+      "Silvassa",
+      "Khanvel"
+    ],
+    "Daman": [
+      "Daman",
+      "Moti Daman"
+    ]
+  },
+  "Delhi": {
+    "Central Delhi": [
+      "Darya Ganj",
+      "Paharganj"
+    ],
+    "South Delhi": [
+      "Hauz Khas",
+      "Mehrauli"
+    ],
+    "New Delhi": [
+      "Connaught Place",
+      "Chanakyapuri"
+    ]
+  },
+  "Jammu and Kashmir": {
+    "Srinagar": [
+      "Kothibagh",
+      "Rajbagh"
+    ],
+    "Jammu": [
+      "Gandhi Nagar",
+      "Bakshi Nagar"
+    ]
+  },
+  "Ladakh": {
+    "Leh": [
+      "Leh",
+      "Choglamsar"
+    ],
+    "Kargil": [
+      "Kargil",
+      "Sankoo"
+    ]
+  },
+  "Lakshadweep": {
+    "Lakshadweep": [
+      "Kavaratti",
+      "Agatti"
+    ]
+  },
+  "Puducherry": {
+    "Puducherry": [
+      "Grand Bazaar",
+      "Muthialpet"
+    ],
+    "Karaikal": [
+      "Karaikal",
+      "Thirunallar"
+    ]
   }
 };
 app.get("/api/locations", (req, res) => res.json(LOCATION_CATALOG));
