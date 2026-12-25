@@ -29,6 +29,7 @@ const userSchema = new mongoose.Schema(
     approvalStatus: { type: String, enum: ["pending", "approved", "rejected"], default: "approved", index: true },
     approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     rejectedReason: { type: String, trim: true, maxlength: 300, default: "" },
+    mustChangePassword: { type: Boolean, default: false },
     fullName: {
       type: String,
       trim: true,
