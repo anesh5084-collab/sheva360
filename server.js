@@ -646,6 +646,7 @@ app.get("/sho-users.html", requireAuth, requireRole("sho"), sendPage("sho-users.
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
 app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
 app.get("/approvals.html", requireAuth, requireRole("administration", "admin", "sho"), sendPage("approvals.html"));
+app.get("/account.html", requireAuth, sendPage("account.html"));
 app.get("/administration.html", requireAuth, requireRole("administration"), sendPage("administration.html"));
 app.get("/user.html", requireAuth, requireRole("user", "reader"), sendPage("user.html"));
 app.get("/user_man_das.html", requireAuth, requireRole("user"), sendPage("user_man_das.html"));
