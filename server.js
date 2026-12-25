@@ -63,7 +63,7 @@ async function requireAuth(req, res, next) {
     }
 
     const user = await User.findById(req.session.userId).select(
-      "username role fullName phone isActive allowedForMap location"
+      "username role fullName phone isActive allowedForMap location adminId"
     );
 
     if (!user || !user.isActive) {
@@ -126,6 +126,7 @@ app.post("/login", loginLimiter, async (req, res, next) => {
       req.session.save((saveError) => {
         if (saveError) return next(saveError);
         const destinations = {
+          administration: "/administration.html",
           sho: "/sho.html",
           admin: "/admin.html",
           hcm: "/hcm.html",
@@ -161,12 +162,13 @@ app.get("/api/me", requireAuth, (req, res) => {
 app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
 app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
+app.get("/administration.html", requireAuth, requireRole("administration"), sendPage("administration.html"));
 app.get("/user.html", requireAuth, requireRole("user"), sendPage("user.html"));
 app.get("/user_man_das.html", requireAuth, requireRole("user"), sendPage("user_man_das.html"));
 app.get("/hcm.html", requireAuth, requireRole("hcm"), sendPage("hcm.html"));
 app.get("/hcm_man_das.html", requireAuth, requireRole("hcm"), sendPage("hcm_man_das.html"));
 
-const sharedPageRoles = ["sho", "admin", "hcm", "user"];
+const sharedPageRoles = ["sho", "admin", "hcm", "user", "reader", "administration"];
 app.get("/Contact.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Contact.html"));
 app.get("/contact.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Contact.html"));
 app.get("/Duty_chart.html", requireAuth, requireRole("sho", "admin", "hcm"), sendPage("Duty_chart.html"));
@@ -187,7 +189,7 @@ app.get("/user/profile", requireAuth, requireRole("user"), (req, res) => {
   res.json({ fullName: req.user.fullName, phone: req.user.phone });
 });
 
-app.post("/user/update-location", requireAuth, requireRole("user"), async (req, res, next) => {
+app.post("/user/update-location", requireAuth, requireRole("user", "reader", "hcm", "sho", "admin", "administration"), async (req, res, next) => {
   try {
     if (!req.user.allowedForMap) {
       return res.status(403).json({ error: "Location sharing has not been enabled for this account." });
@@ -224,67 +226,73 @@ app.get("/api/sho-users", requireAuth, requireRole("sho"), async (req, res, next
   }
 });
 
-app.post("/admin/users", requireAuth, requireRole("admin"), async (req, res, next) => {
+
+// Role-scoped location directory. Coordinates are returned only for accounts that opted in.
+app.get("/api/location/admins", requireAuth, requireRole("administration"), async (req, res, next) => {
+  try {
+    const admins = await User.find({ role: "admin", isActive: true, allowedForMap: true, "location.lat": { $exists: true }, "location.lng": { $exists: true } })
+      .select("username fullName location").lean();
+    res.json(admins);
+  } catch (error) { next(error); }
+});
+app.get("/api/location/admin/:id/users", requireAuth, requireRole("administration", "admin"), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Invalid admin id." });
+    if (req.user.role === "admin" && req.user._id.toString() !== req.params.id) return res.status(403).json({ error: "Not allowed." });
+    const admin = await User.findOne({ _id: req.params.id, role: "admin", isActive: true }).select("_id");
+    if (!admin) return res.status(404).json({ error: "Admin not found." });
+    const users = await User.find({ adminId: admin._id, isActive: true, allowedForMap: true, "location.lat": { $exists: true }, "location.lng": { $exists: true } })
+      .select("username fullName role location").lean();
+    res.json(users);
+  } catch (error) { next(error); }
+});
+
+app.post("/admin/users", requireAuth, requireRole("admin", "administration"), async (req, res, next) => {
   try {
     const username = String(req.body.username || "").trim();
     const password = String(req.body.password || "");
     const role = String(req.body.role || "");
     const fullName = String(req.body.fullName || "").trim();
     const phone = String(req.body.phone || "").trim();
+    const allowedRoles = req.user.role === "administration"
+      ? ["admin", "sho", "reader", "hcm", "user"]
+      : ["sho", "reader", "hcm", "user"];
 
-    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) {
-      return res.status(400).json({ error: "Username must be 3-50 characters and use letters, numbers, dot, underscore or hyphen." });
-    }
-    if (password.length < 8 || password.length > 200) {
-      return res.status(400).json({ error: "Password must be 8 to 200 characters." });
-    }
-    if (!["sho", "hcm", "user"].includes(role)) {
-      return res.status(400).json({ error: "Choose SHO, HCM or User role." });
-    }
-    if (fullName.length > 100 || phone.length > 20) {
-      return res.status(400).json({ error: "Name or phone is too long." });
-    }
+    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) return res.status(400).json({ error: "Username must be 3-50 valid characters." });
+    if (password.length < 8 || password.length > 200) return res.status(400).json({ error: "Password must be 8 to 200 characters." });
+    if (!allowedRoles.includes(role)) return res.status(403).json({ error: "This role cannot be created by your account." });
+    if (fullName.length > 100 || phone.length > 20) return res.status(400).json({ error: "Name or phone is too long." });
 
     const user = await User.create({
-      username,
-      passwordHash: await bcrypt.hash(password, 12),
-      role,
-      fullName,
-      phone,
-      isActive: true,
-      allowedForMap: false
+      username, passwordHash: await bcrypt.hash(password, 12), role, fullName, phone,
+      adminId: req.user.role === "admin" ? req.user._id : null,
+      isActive: true, allowedForMap: false
     });
-    res.status(201).json({
-      id: user._id,
-      username: user.username,
-      role: user.role,
-      fullName: user.fullName,
-      phone: user.phone,
-      isActive: user.isActive,
-      allowedForMap: user.allowedForMap
-    });
+    res.status(201).json({ id: user._id, username: user.username, role: user.role, fullName: user.fullName, phone: user.phone, isActive: user.isActive, allowedForMap: user.allowedForMap });
   } catch (error) {
     if (error && error.code === 11000) return res.status(409).json({ error: "That username already exists." });
     next(error);
   }
 });
 
-app.get("/admin/users", requireAuth, requireRole("admin"), async (req, res, next) => {
+app.get("/admin/users", requireAuth, requireRole("admin", "administration"), async (req, res, next) => {
   try {
-    const users = await User.find().select("username role fullName phone isActive allowedForMap createdAt");
+    const filter = req.user.role === "administration" ? {} : { adminId: req.user._id };
+    const users = await User.find(filter).select("username role fullName phone isActive allowedForMap adminId createdAt");
     res.json(users);
   } catch (error) {
     next(error);
   }
 });
 
-app.post("/admin/toggle-user", requireAuth, requireRole("admin"), async (req, res, next) => {
+app.post("/admin/toggle-user", requireAuth, requireRole("admin", "administration"), async (req, res, next) => {
   try {
     const { userId } = req.body;
     if (!mongoose.isValidObjectId(userId)) {
       return res.status(400).json({ error: "Invalid user ID." });
     }
     const target = await User.findById(userId);
+    if (req.user.role === "admin" && (!target || !target.adminId || !target.adminId.equals(req.user._id))) return res.status(403).json({ error: "You can manage only accounts assigned to you." });
     if (!target) return res.status(404).json({ error: "User not found." });
     if (target._id.equals(req.user._id)) {
       return res.status(400).json({ error: "You cannot deactivate your own account." });
@@ -428,6 +436,33 @@ app.post("/api/contacts/sync", requireAuth, async (req, res, next) => {
     const contacts = await Contact.find({ status: "approved" }).sort({ name: 1 }).lean();
     res.json({ success: true, results, contacts, syncedAt: new Date().toISOString() });
   } catch (error) { next(error); }
+});
+
+
+// One-time Administration bootstrap. Set ADMINISTRATION_SETUP_TOKEN in Render,
+ // open this route, create the account, then remove the token immediately.
+app.get("/setup/administration", async (req, res, next) => {
+  try {
+    if (!process.env.ADMINISTRATION_SETUP_TOKEN) return res.status(404).send("Setup is disabled.");
+    if (await User.exists({ role: "administration" })) return res.status(410).send("Administration already exists.");
+    res.type("html").send('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seva360 Administration Setup</title><form method="post" action="/setup/administration" style="font-family:Arial;max-width:380px;margin:40px auto;padding:16px"><h2>Create Administration account</h2><label>Setup token</label><input name="token" type="password" required><p><label>Username</label><input name="username" required minlength="3" maxlength="50"></p><p><label>Full name</label><input name="fullName" maxlength="100"></p><p><label>Password (8+ characters)</label><input name="password" type="password" minlength="8" required></p><button>Create account</button></form>');
+  } catch (error) { next(error); }
+});
+app.post("/setup/administration", async (req, res, next) => {
+  try {
+    const expected = process.env.ADMINISTRATION_SETUP_TOKEN || "";
+    const supplied = String(req.body.token || "");
+    const crypto = require("crypto"), a = Buffer.from(expected), b = Buffer.from(supplied);
+    if (expected.length < 32 || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(403).send("Invalid setup token.");
+    if (await User.exists({ role: "administration" })) return res.status(410).send("Administration already exists.");
+    const username = String(req.body.username || "").trim(), password = String(req.body.password || "");
+    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username) || password.length < 8 || password.length > 200) return res.status(400).send("Invalid username or password.");
+    await User.create({ username, passwordHash: await bcrypt.hash(password, 12), role: "administration", fullName: String(req.body.fullName || "").trim().slice(0,100), isActive: true, allowedForMap: false });
+    res.status(201).send("Administration account created. Remove ADMINISTRATION_SETUP_TOKEN from Render Environment immediately.");
+  } catch (error) {
+    if (error && error.code === 11000) return res.status(409).send("Username already exists.");
+    next(error);
+  }
 });
 
 // One-time first-admin setup. Remove ADMIN_SETUP_TOKEN from Render after use.
