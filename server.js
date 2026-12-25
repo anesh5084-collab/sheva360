@@ -748,9 +748,10 @@ app.get("/deployment.html", requireAuth, requireRole("sho", "admin"), sendPage("
 app.get("/Profile.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Profile.html"));
 app.get("/profile.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Profile.html"));
 app.get("/search.html", requireAuth, requireRole("sho", "admin"), sendPage("search.html"));
+app.get("/leave.html", requireAuth, requireRole("sho", "admin", "hcm", "user", "reader"), sendPage("sho_Leave.html"));
 app.get("/sho_Leave.html", requireAuth, requireRole("sho"), sendPage("sho_Leave.html"));
-app.get("/user_Leave.html", requireAuth, requireRole("user"), sendPage("user_Leave.html"));
-app.get("/hcm_Leave.html", requireAuth, requireRole("hcm"), sendPage("hcm_Leave.html"));
+app.get("/user_Leave.html", requireAuth, requireRole("user", "reader"), sendPage("sho_Leave.html"));
+app.get("/hcm_Leave.html", requireAuth, requireRole("hcm"), sendPage("sho_Leave.html"));
 app.get("/sho_Hcm_Alert&Msg.html", requireAuth, requireRole("sho", "hcm"), sendPage("sho_Hcm_Alert&Msg.html"));
 
 // User profile and location APIs.
