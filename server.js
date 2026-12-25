@@ -48,7 +48,19 @@ app.use(
   })
 );
 
-const loginLimiter = rateLimit({
+
+const LOCATION_CATALOG = {
+  "Madhya Pradesh": {
+    "Bhopal": ["Jahangirabad", "TT Nagar", "MP Nagar", "Kolar"],
+    "Indore": ["Tukoganj", "Vijay Nagar", "Lasudia"]
+  },
+  "Uttar Pradesh": {
+    "Kanpur Nagar": ["Kotwali", "Swaroop Nagar", "Govind Nagar", "Kalyanpur"],
+    "Lucknow": ["Hazratganj", "Gomti Nagar", "Aliganj"]
+  }
+};
+app.get("/api/locations", (req, res) => res.json(LOCATION_CATALOG));
+\nconst loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-7",
