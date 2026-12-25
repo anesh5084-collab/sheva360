@@ -63,10 +63,10 @@ async function requireAuth(req, res, next) {
     }
 
     const user = await User.findById(req.session.userId).select(
-      "username role fullName phone isActive allowedForMap location adminId"
+      "username role fullName phone isActive allowedForMap location adminId state district policeStation approvalStatus approvedBy rejectedReason"
     );
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || user.approvalStatus === "pending" || user.approvalStatus === "rejected") {
       req.session.destroy(() => {});
       return res.status(401).json({ error: "Account unavailable. Please login again." });
     }
@@ -108,13 +108,17 @@ app.post("/login", loginLimiter, async (req, res, next) => {
   try {
     const username = String(req.body.username || "").trim();
     const password = String(req.body.password || "");
+    const state = String(req.body.state || "").trim();
+    const district = String(req.body.district || "").trim();
+    const policeStation = String(req.body.policeStation || "").trim();
 
     if (!username || !password || username.length > 50 || password.length > 200) {
       return res.status(400).send("Invalid username or password.");
     }
 
     const user = await User.findOne({ username }).select("+passwordHash");
-    const valid = user && user.isActive && await bcrypt.compare(password, user.passwordHash);
+    const valid = user && user.isActive && user.approvalStatus !== "pending" && user.approvalStatus !== "rejected" && await bcrypt.compare(password, user.passwordHash);
+    if (valid && user.state && (state !== user.state || (user.role !== "administration" && district !== user.district) || (["sho","hcm","reader","user"].includes(user.role) && policeStation !== user.policeStation))) return res.status(403).send("Selected State, District or Police Station does not match this account.");
 
     if (!valid) {
       return res.status(401).send("Username or password is incorrect.");
@@ -155,11 +159,74 @@ app.get("/api/me", requireAuth, (req, res) => {
     username: req.user.username,
     role: req.user.role,
     fullName: req.user.fullName,
-    phone: req.user.phone
+    phone: req.user.phone,
+    state: req.user.state,
+    district: req.user.district,
+    policeStation: req.user.policeStation,
+    approvalStatus: req.user.approvalStatus
   });
 });
 
-// Serve HTML only after server-side authentication and role checks.
+
+const registrationLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
+app.post("/register", registrationLimiter, async (req, res, next) => {
+  try {
+    const username = String(req.body.username || "").trim();
+    const password = String(req.body.password || "");
+    const fullName = String(req.body.fullName || "").trim();
+    const phone = String(req.body.phone || "").trim();
+    const role = String(req.body.role || "");
+    const state = String(req.body.state || "").trim();
+    const district = String(req.body.district || "").trim();
+    const policeStation = String(req.body.policeStation || "").trim();
+    if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username) || password.length < 8 || password.length > 200) return res.status(400).json({ error: "Valid username and password (8+ characters) are required." });
+    if (!["admin", "sho", "user", "hcm", "reader"].includes(role)) return res.status(400).json({ error: "Invalid registration role." });
+    if (!state || (role !== "administration" && !district) || (["sho","user","hcm","reader"].includes(role) && !policeStation)) return res.status(400).json({ error: "Please select the required State, District and Police Station." });
+    if (fullName.length > 100 || phone.length > 20) return res.status(400).json({ error: "Name or phone is too long." });
+    const existing = await User.findOne({ username });
+    if (existing) return res.status(409).json({ error: "Username already exists." });
+    const user = await User.create({ username, passwordHash: await bcrypt.hash(password, 12), fullName, phone, role, state, district, policeStation, approvalStatus: "pending", isActive: false, allowedForMap: false });
+    res.status(201).json({ success: true, message: "Registration submitted. Your account will be available after approval.", id: user._id });
+  } catch (error) { next(error); }
+});
+
+app.get("/api/approvals/pending", requireAuth, requireRole("administration", "admin", "sho"), async (req, res, next) => {
+  try {
+    const scope = req.user.role === "administration"
+      ? { role: "admin", state: req.user.state }
+      : req.user.role === "admin"
+        ? { role: "sho", state: req.user.state, district: req.user.district }
+        : { role: { $in: ["user", "hcm", "reader"] }, state: req.user.state, district: req.user.district, policeStation: req.user.policeStation };
+    const pending = await User.find({ ...scope, approvalStatus: "pending" }).select("username fullName role phone state district policeStation createdAt").lean();
+    res.json(pending);
+  } catch (error) { next(error); }
+});
+
+app.post("/api/approvals/:id/decision", requireAuth, requireRole("administration", "admin", "sho"), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Invalid account id." });
+    const target = await User.findById(req.params.id);
+    if (!target || target.approvalStatus !== "pending") return res.status(404).json({ error: "Pending registration not found." });
+    const permitted = req.user.role === "administration"
+      ? target.role === "admin" && target.state === req.user.state
+      : req.user.role === "admin"
+        ? target.role === "sho" && target.state === req.user.state && target.district === req.user.district
+        : ["user", "hcm", "reader"].includes(target.role) && target.state === req.user.state && target.district === req.user.district && target.policeStation === req.user.policeStation;
+    if (!permitted) return res.status(403).json({ error: "This registration is outside your approval jurisdiction." });
+    const decision = String(req.body.decision || "");
+    if (!["approve", "reject"].includes(decision)) return res.status(400).json({ error: "Invalid decision." });
+    target.approvalStatus = decision === "approve" ? "approved" : "rejected";
+    target.isActive = decision === "approve";
+    target.approvedBy = req.user._id;
+    target.rejectedReason = decision === "reject" ? String(req.body.reason || "Rejected by approving officer").slice(0, 300) : "";
+    if (req.user.role === "administration") target.adminId = req.user._id;
+    if (req.user.role === "admin") target.adminId = req.user._id;
+    if (req.user.role === "sho") { target.shoId = req.user._id; target.adminId = req.user.adminId || null; }
+    await target.save();
+    res.json({ success: true, approvalStatus: target.approvalStatus });
+  } catch (error) { next(error); }
+});
+\n// Serve HTML only after server-side authentication and role checks.
 app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
 app.get("/sho-users.html", requireAuth, requireRole("sho"), sendPage("sho-users.html"));
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
