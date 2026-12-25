@@ -519,7 +519,7 @@ app.post("/login", loginLimiter, async (req, res, next) => {
           user: "/user.html",
           reader: "/user.html"
         };
-        return res.redirect(303, destinations[user.role]);
+        return res.redirect(303, user.mustChangePassword ? "/change-password.html" : destinations[user.role]);
       });
     });
   } catch (error) {
@@ -558,6 +558,42 @@ app.delete("/api/accounts/:id", requireAuth, requireRole("administration", "admi
   } catch (error) { next(error); }
 });
 
+app.get("/change-password.html", requireAuth, sendPage("change-password.html"));
+app.post("/api/account/change-password", requireAuth, async (req, res, next) => {
+  try {
+    const password = String(req.body.password || "");
+    if (password.length < 8 || password.length > 200) return res.status(400).json({ error: "Password कम से कम 8 और अधिकतम 200 अक्षर का होना चाहिए।" });
+    await User.updateOne({ _id: req.user._id }, { $set: { passwordHash: await bcrypt.hash(password, 12), mustChangePassword: false } });
+    res.json({ success: true });
+  } catch (error) { next(error); }
+});
+
+function accountScope(actor) {
+  if (actor.role === "administration") return { role: "admin", state: actor.state };
+  if (actor.role === "admin") return { role: "sho", adminId: actor._id };
+  return { role: { $in: ["user", "hcm", "reader"] }, shoId: actor._id };
+}
+app.get("/api/admin/account-search", requireAuth, requireRole("administration", "admin", "sho"), async (req, res, next) => {
+  try {
+    const q = String(req.query.q || "").trim().slice(0, 80);
+    if (q.length < 2) return res.status(400).json({ error: "कम से कम 2 अक्षर लिखें।" });
+    const users = await User.find({ ...accountScope(req.user), $or: [{ username: q }, { fullName: { $regex: q, $options: "i" } }, { phone: q }] }).select("_id username fullName role phone isActive").limit(20).lean();
+    res.json(users);
+  } catch (error) { next(error); }
+});
+app.post("/api/admin/accounts/:id/reset-password", requireAuth, requireRole("administration", "admin", "sho"), async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Invalid account id." });
+    const target = await User.findOne({ _id: req.params.id, ...accountScope(req.user) });
+    if (!target) return res.status(404).json({ error: "Account not found in your hierarchy." });
+    const crypto = require("crypto");
+    const temporaryPassword = crypto.randomBytes(9).toString("base64url");
+    target.passwordHash = await bcrypt.hash(temporaryPassword, 12);
+    target.mustChangePassword = true;
+    await target.save();
+    res.json({ success: true, username: target.username, temporaryPassword, message: "यह अस्थायी Password केवल एक बार दिखेगा।" });
+  } catch (error) { next(error); }
+});
 app.post("/logout", requireAuth, (req, res) => {
   req.session.destroy((error) => {
     if (error) return res.status(500).json({ error: "Could not log out." });
@@ -732,6 +768,7 @@ app.get("/api/location/admin/:id/users", requireAuth, requireRole("administratio
   } catch (error) { next(error); }
 });
 
+// Hierarchy-scoped account recovery routes are defined above.
 app.post("/admin/users", requireAuth, requireRole("admin", "administration", "sho"), async (req, res, next) => {
   try {
     const username = String(req.body.username || "").trim();
