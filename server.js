@@ -130,7 +130,8 @@ app.post("/login", loginLimiter, async (req, res, next) => {
           sho: "/sho.html",
           admin: "/admin.html",
           hcm: "/hcm.html",
-          user: "/user.html"
+          user: "/user.html",
+          reader: "/user.html"
         };
         return res.redirect(303, destinations[user.role]);
       });
@@ -163,7 +164,7 @@ app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
 app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
 app.get("/administration.html", requireAuth, requireRole("administration"), sendPage("administration.html"));
-app.get("/user.html", requireAuth, requireRole("user"), sendPage("user.html"));
+app.get("/user.html", requireAuth, requireRole("user", "reader"), sendPage("user.html"));
 app.get("/user_man_das.html", requireAuth, requireRole("user"), sendPage("user_man_das.html"));
 app.get("/hcm.html", requireAuth, requireRole("hcm"), sendPage("hcm.html"));
 app.get("/hcm_man_das.html", requireAuth, requireRole("hcm"), sendPage("hcm_man_das.html"));
