@@ -495,9 +495,6 @@ app.post("/login", loginLimiter, async (req, res, next) => {
   try {
     const username = String(req.body.username || "").trim();
     const password = String(req.body.password || "");
-    const state = String(req.body.state || "").trim();
-    const district = String(req.body.district || "").trim();
-    const policeStation = String(req.body.policeStation || "").trim();
 
     if (!username || !password || username.length > 50 || password.length > 200) {
       return res.status(400).send("Invalid username or password.");
@@ -505,11 +502,6 @@ app.post("/login", loginLimiter, async (req, res, next) => {
 
     const user = await User.findOne({ username }).select("+passwordHash");
     const valid = user && user.isActive && user.approvalStatus !== "pending" && user.approvalStatus !== "rejected" && await bcrypt.compare(password, user.passwordHash);
-    if (valid && user.state) {
-      const mismatch = state !== user.state || (user.role !== "administration" && district !== user.district) || (["sho","hcm","reader","user"].includes(user.role) && policeStation !== user.policeStation);
-      if (mismatch) return res.status(403).send("Selected State, District or Police Station does not match this account.");
-    }
-
     if (!valid) {
       return res.status(401).send("Username or password is incorrect.");
     }
