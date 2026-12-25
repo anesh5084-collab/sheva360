@@ -505,7 +505,10 @@ app.post("/login", loginLimiter, async (req, res, next) => {
 
     const user = await User.findOne({ username }).select("+passwordHash");
     const valid = user && user.isActive && user.approvalStatus !== "pending" && user.approvalStatus !== "rejected" && await bcrypt.compare(password, user.passwordHash);
-    if (valid && user.state) {\n      const mismatch = state !== user.state || (user.role !== "administration" && district !== user.district) || (["sho","hcm","reader","user"].includes(user.role) && policeStation !== user.policeStation);\n      if (mismatch) return res.status(403).send("Selected State, District or Police Station does not match this account.");\n    }
+    if (valid && user.state) {
+      const mismatch = state !== user.state || (user.role !== "administration" && district !== user.district) || (["sho","hcm","reader","user"].includes(user.role) && policeStation !== user.policeStation);
+      if (mismatch) return res.status(403).send("Selected State, District or Police Station does not match this account.");
+    }
 
     if (!valid) {
       return res.status(401).send("Username or password is incorrect.");
@@ -613,11 +616,13 @@ app.post("/api/approvals/:id/decision", requireAuth, requireRole("administration
     res.json({ success: true, approvalStatus: target.approvalStatus });
   } catch (error) { next(error); }
 });
-\n// Serve HTML only after server-side authentication and role checks.
+
+// Serve HTML only after server-side authentication and role checks.
 app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
 app.get("/sho-users.html", requireAuth, requireRole("sho"), sendPage("sho-users.html"));
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
-app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));\napp.get("/approvals.html", requireAuth, requireRole("administration", "admin", "sho"), sendPage("approvals.html"));
+app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
+app.get("/approvals.html", requireAuth, requireRole("administration", "admin", "sho"), sendPage("approvals.html"));
 app.get("/administration.html", requireAuth, requireRole("administration"), sendPage("administration.html"));
 app.get("/user.html", requireAuth, requireRole("user", "reader"), sendPage("user.html"));
 app.get("/user_man_das.html", requireAuth, requireRole("user"), sendPage("user_man_das.html"));
