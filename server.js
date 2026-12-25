@@ -434,7 +434,8 @@ const LOCATION_CATALOG = {
   }
 };
 app.get("/api/locations", (req, res) => res.json(LOCATION_CATALOG));
-\nconst loginLimiter = rateLimit({
+
+const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: "draft-7",
