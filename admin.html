@@ -29,7 +29,7 @@
       <div class="grid">
         <div class="field"><label for="fullName">पूरा नाम</label><input id="fullName" maxlength="100" placeholder="यूज़र का नाम"></div>
         <div class="field"><label for="username">Username *</label><input id="username" required minlength="3" maxlength="50" pattern="[A-Za-z0-9._-]+" autocomplete="off" placeholder="जैसे user01"></div>
-        <div class="field"><label for="role">Role *</label><select id="role" required><option value="user">User</option><option value="sho">SHO</option><option value="hcm">HCM</option></select></div>
+        <div class="field"><label for="role">Role *</label><select id="role" required><option value="user">User</option><option value="sho">SHO</option><option value="reader">Reader</option><option value="hcm">HCM</option></select></div>
         <div class="field"><label for="phone">मोबाइल नंबर</label><input id="phone" maxlength="20" inputmode="tel" placeholder="वैकल्पिक"></div>
         <div class="field"><label for="password">पासवर्ड * (कम से कम 8 अक्षर)</label><input id="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password"></div>
       </div>
@@ -66,7 +66,7 @@ async function loadUsers(){
       const tr=document.createElement("tr");
       const name=cell(user.fullName||user.username);
       const sub=document.createElement("div");sub.className="muted";sub.textContent=user.username;
-      name.append(sub);tr.append(name,cell(({admin:"Admin",sho:"SHO",hcm:"HCM",user:"User"})[user.role]||user.role));
+      name.append(sub);tr.append(name,cell(({admin:"Admin",sho:"SHO",reader:"Reader",hcm:"HCM",user:"User"})[user.role]||user.role));
       const status=cell("");const badge=document.createElement("span");badge.className="pill "+(user.isActive?"active":"inactive");badge.textContent=user.isActive?"Active":"Inactive";status.append(badge);tr.append(status);
       const action=cell("");
       if(user.role==="admin"){action.textContent="Admin account";}else{
