@@ -18,9 +18,10 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["sho", "admin", "hcm", "user"],
+      enum: ["administration", "admin", "sho", "reader", "hcm", "user"],
       required: true
     },
+    adminId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
     fullName: {
       type: String,
       trim: true,
