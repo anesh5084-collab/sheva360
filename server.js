@@ -161,6 +161,7 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 // Serve HTML only after server-side authentication and role checks.
 app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
+app.get("/sho-users.html", requireAuth, requireRole("sho"), sendPage("sho-users.html"));
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
 app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
 app.get("/administration.html", requireAuth, requireRole("administration"), sendPage("administration.html"));
@@ -248,7 +249,7 @@ app.get("/api/location/admin/:id/users", requireAuth, requireRole("administratio
   } catch (error) { next(error); }
 });
 
-app.post("/admin/users", requireAuth, requireRole("admin", "administration"), async (req, res, next) => {
+app.post("/admin/users", requireAuth, requireRole("admin", "administration", "sho"), async (req, res, next) => {
   try {
     const username = String(req.body.username || "").trim();
     const password = String(req.body.password || "");
@@ -257,7 +258,9 @@ app.post("/admin/users", requireAuth, requireRole("admin", "administration"), as
     const phone = String(req.body.phone || "").trim();
     const allowedRoles = req.user.role === "administration"
       ? ["admin", "sho", "reader", "hcm", "user"]
-      : ["sho", "reader", "hcm", "user"];
+      : req.user.role === "sho"
+        ? ["reader", "hcm", "user"]
+        : ["sho", "reader", "hcm", "user"];
 
     if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username)) return res.status(400).json({ error: "Username must be 3-50 valid characters." });
     if (password.length < 8 || password.length > 200) return res.status(400).json({ error: "Password must be 8 to 200 characters." });
@@ -266,7 +269,8 @@ app.post("/admin/users", requireAuth, requireRole("admin", "administration"), as
 
     const user = await User.create({
       username, passwordHash: await bcrypt.hash(password, 12), role, fullName, phone,
-      adminId: req.user.role === "admin" ? req.user._id : null,
+      adminId: req.user.role === "admin" ? req.user._id : req.user.role === "sho" ? req.user.adminId : null,
+      shoId: req.user.role === "sho" ? req.user._id : null,
       isActive: true, allowedForMap: false
     });
     res.status(201).json({ id: user._id, username: user.username, role: user.role, fullName: user.fullName, phone: user.phone, isActive: user.isActive, allowedForMap: user.allowedForMap });
@@ -276,9 +280,9 @@ app.post("/admin/users", requireAuth, requireRole("admin", "administration"), as
   }
 });
 
-app.get("/admin/users", requireAuth, requireRole("admin", "administration"), async (req, res, next) => {
+app.get("/admin/users", requireAuth, requireRole("admin", "administration", "sho"), async (req, res, next) => {
   try {
-    const filter = req.user.role === "administration" ? {} : { adminId: req.user._id };
+    const filter = req.user.role === "administration" ? {} : req.user.role === "sho" ? { shoId: req.user._id } : { adminId: req.user._id };
     const users = await User.find(filter).select("username role fullName phone isActive allowedForMap adminId createdAt");
     res.json(users);
   } catch (error) {
@@ -286,7 +290,7 @@ app.get("/admin/users", requireAuth, requireRole("admin", "administration"), asy
   }
 });
 
-app.post("/admin/toggle-user", requireAuth, requireRole("admin", "administration"), async (req, res, next) => {
+app.post("/admin/toggle-user", requireAuth, requireRole("admin", "administration", "sho"), async (req, res, next) => {
   try {
     const { userId } = req.body;
     if (!mongoose.isValidObjectId(userId)) {
@@ -294,6 +298,7 @@ app.post("/admin/toggle-user", requireAuth, requireRole("admin", "administration
     }
     const target = await User.findById(userId);
     if (req.user.role === "admin" && (!target || !target.adminId || !target.adminId.equals(req.user._id))) return res.status(403).json({ error: "You can manage only accounts assigned to you." });
+    if (req.user.role === "sho" && (!target || !target.shoId || !target.shoId.equals(req.user._id) || !["user", "hcm", "reader"].includes(target.role))) return res.status(403).json({ error: "SHO can manage only their User, HCM and Reader accounts." });
     if (!target) return res.status(404).json({ error: "User not found." });
     if (target._id.equals(req.user._id)) {
       return res.status(400).json({ error: "You cannot deactivate your own account." });
