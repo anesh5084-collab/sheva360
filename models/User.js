@@ -44,6 +44,9 @@ const userSchema = new mongoose.Schema(
     },
     profileMessage: { type: String, trim: true, maxlength: 2000, default: "" },
     profileMessageUpdatedAt: { type: Date, default: null },
+    profileThought: { type: String, trim: true, maxlength: 2000, default: "" },
+    profileThoughtUpdatedAt: { type: Date, default: null },
+    expertise: { type: String, trim: true, maxlength: 1200, default: "" },
     isActive: {
       type: Boolean,
       default: true
