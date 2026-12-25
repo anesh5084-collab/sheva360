@@ -450,7 +450,7 @@ async function requireAuth(req, res, next) {
     }
 
     const user = await User.findById(req.session.userId).select(
-      "username role fullName phone isActive allowedForMap location adminId state district policeStation approvalStatus approvedBy rejectedReason"
+      "username role fullName phone isActive allowedForMap location adminId state district policeStation approvalStatus approvedBy rejectedReason profileMessage profileMessageUpdatedAt"
     );
 
     if (!user || !user.isActive || user.approvalStatus === "pending" || user.approvalStatus === "rejected") {
@@ -621,6 +621,64 @@ app.get("/api/me", requireAuth, (req, res) => {
   });
 });
 
+
+
+ // Profile details and Admin's shared note. All records are scoped to the logged-in user's hierarchy.
+app.get("/api/profile", requireAuth, async (req, res, next) => {
+  try {
+    const fields = "_id username role fullName phone state district policeStation profileMessage profileMessageUpdatedAt adminId shoId";
+    const actor = await User.findById(req.user._id).select(fields).lean();
+    if (!actor) return res.status(404).json({ error: "Profile not found." });
+
+    let profile = actor;
+    let admin = null;
+
+    if (["user", "hcm", "reader"].includes(actor.role)) {
+      profile = actor.shoId
+        ? await User.findOne({ _id: actor.shoId, role: "sho", isActive: true, approvalStatus: "approved" }).select(fields).lean()
+        : null;
+    }
+
+    if (actor.role === "admin") {
+      admin = actor;
+    } else if (profile && profile.adminId) {
+      admin = await User.findOne({ _id: profile.adminId, role: "admin", isActive: true }).select(fields).lean();
+    }
+
+    const publicProfile = (person) => person ? {
+      fullName: person.fullName || "",
+      username: person.username || "",
+      role: person.role,
+      phone: person.phone || "",
+      state: person.state || "",
+      district: person.district || "",
+      policeStation: person.policeStation || ""
+    } : null;
+
+    res.json({
+      viewerRole: actor.role,
+      profile: publicProfile(profile),
+      admin: admin ? {
+        profile: publicProfile(admin),
+        message: admin.profileMessage || "",
+        updatedAt: admin.profileMessageUpdatedAt || null
+      } : null,
+      canShareMessage: actor.role === "admin"
+    });
+  } catch (error) { next(error); }
+});
+
+app.put("/api/profile/message", requireAuth, requireRole("admin"), async (req, res, next) => {
+  try {
+    const message = String(req.body.message || "").trim();
+    if (message.length > 2000) return res.status(400).json({ error: "संदेश अधिकतम 2000 अक्षरों का हो सकता है।" });
+    await User.updateOne(
+      { _id: req.user._id, role: "admin" },
+      { $set: { profileMessage: message, profileMessageUpdatedAt: message ? new Date() : null } }
+    );
+    res.json({ success: true, message: "आपका संदेश प्रोफाइल पर अपडेट हो गया है।" });
+  } catch (error) { next(error); }
+});
 
 const registrationLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
 app.post("/register", registrationLimiter, async (req, res, next) => {
