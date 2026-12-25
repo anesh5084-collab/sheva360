@@ -23,6 +23,12 @@ const userSchema = new mongoose.Schema(
     },
     adminId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
     shoId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
+    state: { type: String, trim: true, maxlength: 100, default: "" },
+    district: { type: String, trim: true, maxlength: 100, default: "" },
+    policeStation: { type: String, trim: true, maxlength: 120, default: "" },
+    approvalStatus: { type: String, enum: ["pending", "approved", "rejected"], default: "approved", index: true },
+    approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    rejectedReason: { type: String, trim: true, maxlength: 300, default: "" },
     fullName: {
       type: String,
       trim: true,
