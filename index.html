@@ -48,6 +48,57 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;ba
 @media(max-width:800px){.scene{padding:95px 17px 30px}.layout{grid-template-columns:1fr;gap:12px;max-width:460px}.story{min-height:215px;order:2}.story h1{font-size:24px}.story p{font-size:12px}.character-stage{height:150px;margin:0}.boy{transform:scale(.48);transform-origin:bottom center;margin-bottom:-8px;animation:bob 3.2s ease-in-out infinite}.orbit{width:140px;height:140px;bottom:4px}.bag{width:54px;height:43px;right:16%;top:20%;transform:scale(.7)}.ground{bottom:0;height:22px}.card{order:1;padding:24px 22px;border-radius:22px}.brand{top:22px;left:20px}.tagline{top:49px;left:20px}.glow{width:250px;height:250px;right:-10%;top:30%}}
 @media(max-width:390px){.card{padding:20px 16px}.scene{padding-left:12px;padding-right:12px}.options{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Character walk-in + visible bag toss sequence */
+.boy{animation:boyWalkThrow 7s ease-in-out infinite;transform-origin:50% 100%}
+.arm.l{transform-origin:25px 12px;animation:armSwingL 1.05s ease-in-out infinite}
+.arm.r{transform-origin:5px 12px;animation:armThrow 7s ease-in-out infinite}
+.leg.l{transform-origin:50% 8px;animation:legWalkL 1.05s ease-in-out infinite}
+.leg.r{transform-origin:50% 8px;animation:legWalkR 1.05s ease-in-out infinite}
+.head{animation:headWalk 1.05s ease-in-out infinite}
+.bag{right:calc(50% - 118px);top:56%;opacity:1;transform-origin:50% 50%;animation:bagToss 7s cubic-bezier(.35,.05,.55,.95) infinite;will-change:transform,opacity}
+.bag:before{border-color:#713b31}
+@keyframes boyWalkThrow{
+0%{transform:translateX(-125px) translateY(0) rotate(-2deg)}
+12%{transform:translateX(-55px) translateY(-2px) rotate(1deg)}
+23%{transform:translateX(0) translateY(0) rotate(0)}
+35%{transform:translateX(0) translateY(-2px) rotate(-2deg)}
+43%{transform:translateX(0) translateY(0) rotate(0)}
+100%{transform:translateX(0) translateY(0) rotate(0)}
+}
+@keyframes armSwingL{0%,100%{transform:rotate(22deg)}50%{transform:rotate(-24deg)}}
+@keyframes armThrow{0%,28%{transform:rotate(-22deg)}36%{transform:rotate(-62deg)}43%{transform:rotate(-108deg)}53%,100%{transform:rotate(-22deg)}}
+@keyframes legWalkL{0%,100%{transform:rotate(22deg)}50%{transform:rotate(-22deg)}}
+@keyframes legWalkR{0%,100%{transform:rotate(-22deg)}50%{transform:rotate(22deg)}}
+@keyframes headWalk{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes bagToss{
+0%,27%{transform:translate(0,0) rotate(0) scale(.82);opacity:1}
+35%{transform:translate(12px,-30px) rotate(-22deg) scale(.9);opacity:1}
+48%{transform:translate(115px,-170px) rotate(25deg) scale(1.08);opacity:1}
+58%{transform:translate(145px,-125px) rotate(0) scale(1.24);opacity:1}
+68%{transform:translate(130px,-140px) rotate(-8deg) scale(1.35);opacity:1;filter:drop-shadow(0 0 22px #ffc1ff)}
+78%,100%{transform:translate(130px,-140px) rotate(-8deg) scale(1.35);opacity:1;filter:drop-shadow(0 0 22px #ffc1ff)}
+}
+@media(max-width:800px){
+.boy{animation:boyWalkMobile 7s ease-in-out infinite}
+.arm.l{animation:armSwingL 1.05s ease-in-out infinite}
+.arm.r{animation:armThrow 7s ease-in-out infinite}
+.leg.l{animation:legWalkL 1.05s ease-in-out infinite}
+.leg.r{animation:legWalkR 1.05s ease-in-out infinite}
+.bag{right:calc(50% - 90px);top:27%;animation:bagTossMobile 7s cubic-bezier(.35,.05,.55,.95) infinite}
+@keyframes boyWalkMobile{
+0%{transform:translateX(-65px) scale(.48) translateY(0)}
+12%{transform:translateX(-25px) scale(.48) translateY(-2px)}
+23%,100%{transform:translateX(0) scale(.48) translateY(0)}
+}
+@keyframes bagTossMobile{
+0%,27%{transform:translate(0,0) rotate(0) scale(.55);opacity:1}
+35%{transform:translate(5px,-20px) rotate(-22deg) scale(.65);opacity:1}
+48%{transform:translate(65px,-100px) rotate(25deg) scale(.8);opacity:1}
+58%,100%{transform:translate(75px,-80px) rotate(-8deg) scale(.95);opacity:1;filter:drop-shadow(0 0 18px #ffc1ff)}
+}
+}
+@media(prefers-reduced-motion:reduce){.boy,.arm,.leg,.head,.bag{animation:none!important}}
 </style>
 </head>
 <body>
