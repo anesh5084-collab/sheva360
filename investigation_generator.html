@@ -42,10 +42,47 @@ button.secondary{background:#e2e8f0;color:#172536}button.voice{background:#0f766
 <div class="actions no-print"><button id="copyBtn">📋 Copy</button><button id="pdfBtn">📄 Print / PDF</button><button class="secondary" id="clearBtn">साफ करें</button></div>
 <div class="status no-print" id="status" role="status"></div>
 </section>
+<section class="panel no-print" id="blankHistoryPanel">
+<h2 style="font-size:17px;margin:0 0 6px">📚 Blank Letter History</h2>
+<p class="hint">Blank Letter में बनाए गए पत्र इसी फोन/ब्राउज़र में अपने-आप सेव होंगे। पुराने पत्र को “नया बनाकर एडिट” करने पर पुरानी कॉपी सुरक्षित रहेगी।</p>
+<div id="blankHistoryList" style="margin-top:12px"></div>
+</section>
 <button class="back no-print" id="backBtn">← Letter Generator पर वापस जाएँ</button>
 </main>
 <script>
 const type=document.getElementById('letterType'), editor=document.getElementById('letterText'), statusEl=document.getElementById('status');
+const HISTORY_KEY='seva360_blank_letter_history_v1';
+let currentBlankId=null, saveTimer=null;
+function readBlankHistory(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}}
+function writeBlankHistory(items){localStorage.setItem(HISTORY_KEY,JSON.stringify(items));}
+function blankTitle(value){const line=value.split(/\\r?\\n/).map(x=>x.trim()).find(Boolean)||'बिना शीर्षक पत्र';return line.slice(0,48);}
+function renderBlankHistory(){
+ const list=document.getElementById('blankHistoryList'); if(!list)return; list.textContent='';
+ const items=readBlankHistory().sort((a,b)=>b.updatedAt-a.updatedAt);
+ if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent='अभी कोई Blank Letter सेव नहीं है। Blank Letter चुनकर पत्र लिखना शुरू करें।';list.appendChild(p);return;}
+ items.forEach(item=>{
+  const row=document.createElement('div');row.style.cssText='border:1px solid #e2e8f0;border-radius:9px;padding:10px;margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
+  const info=document.createElement('div');info.style.flex='1';info.style.minWidth='150px';
+  const title=document.createElement('strong');title.style.cssText='font-size:13px;display:block';title.textContent=item.title||'बिना शीर्षक पत्र';
+  const date=document.createElement('small');date.style.cssText='color:#64748b;font-size:11px';date.textContent=new Date(item.updatedAt).toLocaleString('hi-IN');
+  info.append(title,date);
+  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+  const edit=document.createElement('button');edit.type='button';edit.textContent='नया बनाकर एडिट';edit.addEventListener('click',()=>{type.value='blank';currentBlankId=null;editor.value=item.content;editor.focus();statusEl.textContent='पुराने पत्र की नई कॉपी खुल गई है। बदलाव करते ही अलग पत्र के रूप में सेव होगी।';});
+  const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='हटाएँ';del.addEventListener('click',()=>{if(confirm('क्या यह सेव किया हुआ पत्र हटाना चाहते हैं?')){writeBlankHistory(readBlankHistory().filter(x=>x.id!==item.id));renderBlankHistory();statusEl.textContent='इतिहास से पत्र हटा दिया गया।';}});
+  actions.append(edit,del);row.append(info,actions);list.appendChild(row);
+ });
+}
+function saveBlankDraft(){
+ if(type.value!=='blank'||!editor.value.trim())return;
+ const items=readBlankHistory();let item=items.find(x=>x.id===currentBlankId);
+ if(!item){item={id:(Date.now().toString(36)+Math.random().toString(36).slice(2,8)),createdAt:Date.now()};currentBlankId=item.id;items.push(item);}
+ item.content=editor.value;item.title=blankTitle(editor.value);item.updatedAt=Date.now();
+ try{writeBlankHistory(items);renderBlankHistory();statusEl.textContent='Blank Letter इस फोन में सेव हो गया।';}
+ catch(e){statusEl.textContent='फोन की ब्राउज़र स्टोरेज भर गई है; कुछ पुराने पत्र हटाएँ या कॉपी सुरक्षित करें।';}
+}
+function scheduleBlankSave(){if(type.value!=='blank')return;clearTimeout(saveTimer);saveTimer=setTimeout(saveBlankDraft,700);}
+editor.addEventListener('input',scheduleBlankSave);
+renderBlankHistory();
 const templates={
 dna:'सेवा में,\n[संबंधित अधिकारी / प्रयोगशाला का नाम]\n\nविषय: DNA परीक्षण हेतु नमूना भेजने के संबंध में।\n\nमहोदय/महोदया,\n\nप्रकरण विवरण: [प्रकरण / अपराध क्रमांक]\nथाना: [थाना नाम]\nनमूने का विवरण: [विवरण]\nसंदर्भ / आवश्यक कार्रवाई: [विवरण]\n\nकृपया नियमानुसार आवश्यक कार्रवाई करने का कष्ट करें।\n\nदिनांक: [दिनांक]\nस्थान: [स्थान]\n\n[नाम / पद]\n[थाना / कार्यालय]',
 notice:'कार्यालय: थाना [थाना नाम]\n\nनोटिस\n\nप्रति,\n[नाम एवं पता]\n\nविषय: [विषय]\nसंदर्भ: [प्रकरण / अपराध क्रमांक]\n\nआपको सूचित किया जाता है कि [तथ्य एवं उद्देश्य लिखें]। अतः आपसे अनुरोध / निर्देश है कि [आवश्यक कार्रवाई]।\n\nदिनांक: [दिनांक]     समय: [समय]\nस्थान: [स्थान]\n\n[जारीकर्ता का नाम एवं पद]\n[थाना / कार्यालय]',
@@ -53,10 +90,10 @@ crime:'कार्यालय: थाना [थाना नाम]\n\nअप
 inquiry:'जाँच / पूछताछ प्रपत्र\n\nथाना: [थाना]\nप्रकरण / अपराध क्रमांक: [क्रमांक]\nदिनांक: [दिनांक]\n\n1. संबंधित व्यक्ति का नाम: [नाम]\n2. पिता / पति का नाम: [नाम]\n3. पता एवं संपर्क: [विवरण]\n4. जाँच का विषय: [विवरण]\n5. पूछताछ / जाँच का विवरण: [विवरण]\n6. संलग्न दस्तावेज / साक्ष्य: [विवरण]\n7. निष्कर्ष / आगे की कार्रवाई: [विवरण]\n\nजाँचकर्ता का नाम एवं पद: [विवरण]\nहस्ताक्षर: [हस्ताक्षर]',
 passport:'पासपोर्ट सत्यापन / जाँच प्रपत्र\n\nथाना: [थाना]\nआवेदन / संदर्भ क्रमांक: [क्रमांक]\nदिनांक: [दिनांक]\n\nआवेदक का नाम: [नाम]\nपिता / पति का नाम: [नाम]\nवर्तमान पता: [पता]\nस्थायी पता: [पता]\nपहचान / दस्तावेज विवरण: [विवरण]\nस्थानीय जाँच का विवरण: [तथ्यात्मक विवरण]\nनिष्कर्ष: [विवरण]\n\nजाँचकर्ता का नाम एवं पद: [विवरण]\nहस्ताक्षर: [हस्ताक्षर]'
 };
-document.getElementById('loadTemplate').addEventListener('click',()=>{const key=type.value;if(!key){statusEl.textContent='पहले पत्र का प्रकार चुनें।';return;}editor.value=key==='blank'?'सेवा में,\n[प्राप्तकर्ता]\n\nविषय: [विषय]\n\nमहोदय/महोदया,\n\n[अपना पत्र यहाँ लिखें...]\n\nदिनांक: [दिनांक]\n\n[नाम / पद]\n[थाना / कार्यालय]':templates[key];statusEl.textContent='प्रारूप खुल गया है। कोष्ठक वाले विवरण भरकर आवश्यक बदलाव करें।';});
+document.getElementById('loadTemplate').addEventListener('click',()=>{const key=type.value;if(!key){statusEl.textContent='पहले पत्र का प्रकार चुनें।';return;}if(key==='blank')currentBlankId=null;editor.value=key==='blank'?'सेवा में,\n[प्राप्तकर्ता]\n\nविषय: [विषय]\n\nमहोदय/महोदया,\n\n[अपना पत्र यहाँ लिखें...]\n\nदिनांक: [दिनांक]\n\n[नाम / पद]\n[थाना / कार्यालय]':templates[key];statusEl.textContent='प्रारूप खुल गया है। कोष्ठक वाले विवरण भरकर आवश्यक बदलाव करें।';if(key==='blank')saveBlankDraft();});
 document.getElementById('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(editor.value);statusEl.textContent='पत्र कॉपी हो गया।';}catch(e){editor.focus();editor.select();try{document.execCommand('copy');statusEl.textContent='पत्र कॉपी हो गया।';}catch(_){statusEl.textContent='कॉपी नहीं हुआ; टेक्स्ट चुनकर कॉपी करें।';}}});
 document.getElementById('pdfBtn').addEventListener('click',()=>{if(!editor.value.trim()){statusEl.textContent='पहले पत्र लिखें।';return;}window.print();});
-document.getElementById('clearBtn').addEventListener('click',()=>{if(confirm('क्या पूरा पत्र साफ करना चाहते हैं?')){editor.value='';statusEl.textContent='पत्र साफ कर दिया गया।';}});
+document.getElementById('clearBtn').addEventListener('click',()=>{if(confirm('क्या पूरा पत्र साफ करना चाहते हैं?')){editor.value='';currentBlankId=null;statusEl.textContent='पत्र साफ कर दिया गया।';}});
 document.getElementById('backBtn').addEventListener('click',()=>{window.location.href='/latter_generat.html';});
 let recognition=null;
 const voiceBtn=document.getElementById('voiceBtn'),stopBtn=document.getElementById('stopVoice');
