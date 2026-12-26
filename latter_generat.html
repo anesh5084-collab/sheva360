@@ -34,7 +34,8 @@ main{max-width:760px;margin:auto;padding:18px 14px}
 <button class="back" id="backBtn" type="button">← Dashboard पर वापस जाएँ</button>
 </main>
 <script>
-document.getElementById("leaveBtn").addEventListener("click",()=>{window.location.href="/leave.html"});\ndocument.getElementById("investigationBtn").addEventListener("click",()=>{window.location.href="/investigation_generator.html"});
+document.getElementById("leaveBtn").addEventListener("click",()=>{window.location.href="/leave.html"});
+document.getElementById("investigationBtn").addEventListener("click",()=>{window.location.href="/investigation_generator.html"});
 document.getElementById("backBtn").addEventListener("click",()=>{if(history.length>1)history.back();else window.location.href="/sho_man_das.html"});
 </script>
 </body>
