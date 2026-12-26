@@ -28,13 +28,13 @@ main{max-width:760px;margin:auto;padding:18px 14px}
 <p class="intro">जिस प्रकार का पत्र तैयार करना है, नीचे उसका सेक्शन चुनें।</p>
 <div class="sections">
 <button class="section-card" id="leaveBtn" type="button"><span class="emoji">🏖️</span><strong>Leave</strong><small>अवकाश आवेदन पत्र तैयार करें</small></button>
-<button class="section-card disabled" type="button" aria-disabled="true"><span class="emoji">🔎</span><strong>Investigation</strong><small>जाँच से संबंधित पत्र • जल्द उपलब्ध</small></button>
+<button class="section-card" id="investigationBtn" type="button"><span class="emoji">🔎</span><strong>Investigation</strong><small>जाँच से संबंधित पत्र तैयार करें</small></button>
 <button class="section-card disabled" type="button" aria-disabled="true"><span class="emoji">📋</span><strong>Order</strong><small>आदेश / ऑफिस ऑर्डर • जल्द उपलब्ध</small></button>
 </div>
 <button class="back" id="backBtn" type="button">← Dashboard पर वापस जाएँ</button>
 </main>
 <script>
-document.getElementById("leaveBtn").addEventListener("click",()=>{window.location.href="/leave.html"});
+document.getElementById("leaveBtn").addEventListener("click",()=>{window.location.href="/leave.html"});\ndocument.getElementById("investigationBtn").addEventListener("click",()=>{window.location.href="/investigation_generator.html"});
 document.getElementById("backBtn").addEventListener("click",()=>{if(history.length>1)history.back();else window.location.href="/sho_man_das.html"});
 </script>
 </body>
