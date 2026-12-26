@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102d4b"><title>Investigation Letter Generator | Seva360</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f9;color:#172536;font-family:Arial,sans-serif}
+header{background:#0f2a44;color:#fff;text-align:center;padding:18px 14px;border-bottom:3px solid #1e90ff}
+h1{font-size:20px;margin:0}header p{font-size:12px;color:#d5e5f4;margin:6px 0 0}
+main{max-width:850px;margin:auto;padding:16px 13px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:13px;padding:15px;margin-bottom:13px;box-shadow:0 3px 12px #102d4b0a}
+label{display:block;font-weight:700;font-size:13px;margin:0 0 7px}select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px;font:14px Arial;color:#172536;background:#fff}
+textarea{min-height:300px;line-height:1.65;resize:vertical}.hint{font-size:12px;color:#64748b;line-height:1.5;margin:7px 0 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}button{border:0;border-radius:9px;padding:11px 14px;font-weight:700;font-size:13px;cursor:pointer;background:#0f2a44;color:white}
+button.secondary{background:#e2e8f0;color:#172536}button.voice{background:#0f766e}button:disabled{opacity:.55}
+.status{font-size:12px;color:#0f766e;min-height:16px;margin-top:7px}.back{display:block;margin:14px auto;background:#334155}
+@media print{body{background:#fff}header,.no-print{display:none!important}main{padding:0;max-width:none}.panel{border:0;box-shadow:none;padding:0}textarea{border:0;min-height:0;height: auto;overflow:visible;padding:0;font-size:13pt;color:#000}}
+</style></head>
+<body>
+<header><h1>🔎 Investigation Letter Generator</h1><p>Seva360 • जाँच संबंधी पत्र तैयार करें</p></header>
+<main>
+<section class="panel no-print">
+<label for="letterType">पत्र / फॉर्म का प्रकार चुनें</label>
+<select id="letterType">
+<option value="">-- पत्र का प्रकार चुनें --</option>
+<option value="dna">DNA Form / डीएनए संबंधी पत्र</option>
+<option value="notice">Notice / नोटिस</option>
+<option value="crime">अपराध नोटिस</option>
+<option value="inquiry">Inquiry Form / पूछताछ प्रपत्र</option>
+<option value="passport">Passport Inquiry Form / पासपोर्ट जाँच प्रपत्र</option>
+<option value="blank">Blank Letter / अपना पत्र लिखें</option>
+</select>
+<div class="actions"><button id="loadTemplate">प्रारूप खोलें</button></div>
+<p class="hint">ये सामान्य editable प्रारूप हैं। जारी करने से पहले तथ्य, कानूनी प्रावधान और विभागीय निर्धारित प्रारूप स्वयं जाँच लें।</p>
+</section>
+<section class="panel">
+<div class="no-print">
+<label for="letterText">पत्र की सामग्री (यहाँ लिखें या बोलकर भरें)</label>
+<div class="actions"><button class="voice" id="voiceBtn" type="button">🎙️ बोलकर लिखें</button><button class="secondary" id="stopVoice" type="button" disabled>रोकें</button></div>
+<p class="hint">माइक्रोफोन सुविधा ब्राउज़र पर निर्भर है। पहली बार अनुमति माँगी जा सकती है। बोलने के बाद टेक्स्ट नीचे एडिट कर सकते हैं।</p>
+</div>
+<textarea id="letterText" aria-label="पत्र की सामग्री" placeholder="यहाँ अपना पत्र लिखें या बोलकर लिखें..."></textarea>
+<div class="actions no-print"><button id="copyBtn">📋 Copy</button><button id="pdfBtn">📄 Print / PDF</button><button class="secondary" id="clearBtn">साफ करें</button></div>
+<div class="status no-print" id="status" role="status"></div>
+</section>
+<button class="back no-print" id="backBtn">← Letter Generator पर वापस जाएँ</button>
+</main>
+<script>
+const type=document.getElementById('letterType'), editor=document.getElementById('letterText'), statusEl=document.getElementById('status');
+const templates={
+dna:'सेवा में,\n[संबंधित अधिकारी / प्रयोगशाला का नाम]\n\nविषय: DNA परीक्षण हेतु नमूना भेजने के संबंध में।\n\nमहोदय/महोदया,\n\nप्रकरण विवरण: [प्रकरण / अपराध क्रमांक]\nथाना: [थाना नाम]\nनमूने का विवरण: [विवरण]\nसंदर्भ / आवश्यक कार्रवाई: [विवरण]\n\nकृपया नियमानुसार आवश्यक कार्रवाई करने का कष्ट करें।\n\nदिनांक: [दिनांक]\nस्थान: [स्थान]\n\n[नाम / पद]\n[थाना / कार्यालय]',
+notice:'कार्यालय: थाना [थाना नाम]\n\nनोटिस\n\nप्रति,\n[नाम एवं पता]\n\nविषय: [विषय]\nसंदर्भ: [प्रकरण / अपराध क्रमांक]\n\nआपको सूचित किया जाता है कि [तथ्य एवं उद्देश्य लिखें]। अतः आपसे अनुरोध / निर्देश है कि [आवश्यक कार्रवाई]।\n\nदिनांक: [दिनांक]     समय: [समय]\nस्थान: [स्थान]\n\n[जारीकर्ता का नाम एवं पद]\n[थाना / कार्यालय]',
+crime:'कार्यालय: थाना [थाना नाम]\n\nअपराध संबंधी सूचना / नोटिस\n\nप्रति: [प्राप्तकर्ता]\nविषय: [विषय]\nप्रकरण / अपराध क्रमांक: [क्रमांक]\n\nसंक्षिप्त विवरण: [तथ्यात्मक विवरण]\nआवश्यक कार्रवाई / उपस्थित होने का विवरण: [विवरण]\n\nदिनांक: [दिनांक]\n\n[नाम, पद एवं हस्ताक्षर]\n[थाना / कार्यालय]',
+inquiry:'जाँच / पूछताछ प्रपत्र\n\nथाना: [थाना]\nप्रकरण / अपराध क्रमांक: [क्रमांक]\nदिनांक: [दिनांक]\n\n1. संबंधित व्यक्ति का नाम: [नाम]\n2. पिता / पति का नाम: [नाम]\n3. पता एवं संपर्क: [विवरण]\n4. जाँच का विषय: [विवरण]\n5. पूछताछ / जाँच का विवरण: [विवरण]\n6. संलग्न दस्तावेज / साक्ष्य: [विवरण]\n7. निष्कर्ष / आगे की कार्रवाई: [विवरण]\n\nजाँचकर्ता का नाम एवं पद: [विवरण]\nहस्ताक्षर: [हस्ताक्षर]',
+passport:'पासपोर्ट सत्यापन / जाँच प्रपत्र\n\nथाना: [थाना]\nआवेदन / संदर्भ क्रमांक: [क्रमांक]\nदिनांक: [दिनांक]\n\nआवेदक का नाम: [नाम]\nपिता / पति का नाम: [नाम]\nवर्तमान पता: [पता]\nस्थायी पता: [पता]\nपहचान / दस्तावेज विवरण: [विवरण]\nस्थानीय जाँच का विवरण: [तथ्यात्मक विवरण]\nनिष्कर्ष: [विवरण]\n\nजाँचकर्ता का नाम एवं पद: [विवरण]\nहस्ताक्षर: [हस्ताक्षर]'
+};
+document.getElementById('loadTemplate').addEventListener('click',()=>{const key=type.value;if(!key){statusEl.textContent='पहले पत्र का प्रकार चुनें।';return;}editor.value=key==='blank'?'सेवा में,\n[प्राप्तकर्ता]\n\nविषय: [विषय]\n\nमहोदय/महोदया,\n\n[अपना पत्र यहाँ लिखें...]\n\nदिनांक: [दिनांक]\n\n[नाम / पद]\n[थाना / कार्यालय]':templates[key];statusEl.textContent='प्रारूप खुल गया है। कोष्ठक वाले विवरण भरकर आवश्यक बदलाव करें।';});
+document.getElementById('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(editor.value);statusEl.textContent='पत्र कॉपी हो गया।';}catch(e){editor.focus();editor.select();try{document.execCommand('copy');statusEl.textContent='पत्र कॉपी हो गया।';}catch(_){statusEl.textContent='कॉपी नहीं हुआ; टेक्स्ट चुनकर कॉपी करें।';}}});
+document.getElementById('pdfBtn').addEventListener('click',()=>{if(!editor.value.trim()){statusEl.textContent='पहले पत्र लिखें।';return;}window.print();});
+document.getElementById('clearBtn').addEventListener('click',()=>{if(confirm('क्या पूरा पत्र साफ करना चाहते हैं?')){editor.value='';statusEl.textContent='पत्र साफ कर दिया गया।';}});
+document.getElementById('backBtn').addEventListener('click',()=>{window.location.href='/latter_generat.html';});
+let recognition=null;
+const voiceBtn=document.getElementById('voiceBtn'),stopBtn=document.getElementById('stopVoice');
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang='hi-IN';recognition.continuous=true;recognition.interimResults=true;let finalText='';recognition.onstart=()=>{finalText=editor.value;voiceBtn.disabled=true;stopBtn.disabled=false;statusEl.textContent='सुन रहा है... बोलना शुरू करें।';};recognition.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=(finalText?' ':'')+e.results[i][0].transcript;else interim+=e.results[i][0].transcript;}editor.value=finalText+(interim?' '+interim:'');};recognition.onerror=e=>{statusEl.textContent='Voice सुविधा में समस्या: '+e.error+'. आप टाइप कर सकते हैं।';};recognition.onend=()=>{voiceBtn.disabled=false;stopBtn.disabled=true;statusEl.textContent='Voice input बंद हुआ। टेक्स्ट जाँचकर एडिट करें।';};voiceBtn.addEventListener('click',()=>{try{recognition.start();}catch(e){statusEl.textContent='Voice input पहले से चल रहा है।';}});stopBtn.addEventListener('click',()=>recognition.stop());}
+else{voiceBtn.disabled=true;voiceBtn.title='इस ब्राउज़र में Speech-to-Text उपलब्ध नहीं है';statusEl.textContent='इस ब्राउज़र में voice-to-text सपोर्ट नहीं है; आप टाइप कर सकते हैं।';}
+</script></body></html>
