@@ -748,6 +748,7 @@ app.get("/deployment.html", requireAuth, requireRole("sho", "admin"), sendPage("
 app.get("/Profile.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Profile.html"));
 app.get("/profile.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Profile.html"));
 app.get("/search.html", requireAuth, requireRole("sho", "admin"), sendPage("search.html"));
+app.get("/latter_generat.html", requireAuth, requireRole("sho", "admin", "hcm", "user", "reader"), sendPage("latter_generat.html"));
 app.get("/leave.html", requireAuth, requireRole("sho", "admin", "hcm", "user", "reader"), sendPage("sho_Leave.html"));
 app.get("/sho_Leave.html", requireAuth, requireRole("sho"), sendPage("sho_Leave.html"));
 app.get("/user_Leave.html", requireAuth, requireRole("user", "reader"), sendPage("sho_Leave.html"));
