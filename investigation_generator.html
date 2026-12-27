@@ -53,6 +53,7 @@ button.secondary{background:#e2e8f0;color:#172536}button.voice{background:#0f766
 <section class="panel no-print" id="blankHistoryPanel">
 <h2 style="font-size:17px;margin:0 0 6px">📚 Blank Letter History</h2>
 <p class="hint">Blank Letter में बनाए गए पत्र इसी फोन/ब्राउज़र में अपने-आप सेव होंगे। पुराने पत्र को “नया बनाकर एडिट” करने पर पुरानी कॉपी सुरक्षित रहेगी।</p>
+<input id="historySearch" type="search" placeholder="पत्र का नाम या उसमें लिखे शब्द खोजें..." aria-label="पुराने पत्र खोजें" style="width:100%;margin-top:10px;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px">
 <div id="blankHistoryList" style="margin-top:12px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px"></div>
 </section>
 <button class="back no-print" id="backBtn">← Letter Generator पर वापस जाएँ</button>
@@ -75,8 +76,9 @@ function writeBlankHistory(items){localStorage.setItem(HISTORY_KEY,JSON.stringif
 function blankTitle(value){const line=value.split(/\\r?\\n/).map(x=>x.trim()).find(Boolean)||'बिना शीर्षक पत्र';return line.slice(0,48);}
 function renderBlankHistory(){
  const list=document.getElementById('blankHistoryList'); if(!list)return; list.textContent='';
- const items=readBlankHistory().sort((a,b)=>b.updatedAt-a.updatedAt);
- if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent='अभी कोई Blank Letter सेव नहीं है। Blank Letter चुनकर पत्र लिखना शुरू करें।';list.appendChild(p);return;}
+ const query=(document.getElementById('historySearch')?.value||'').trim().toLocaleLowerCase('hi-IN');
+ const items=readBlankHistory().sort((a,b)=>b.updatedAt-a.updatedAt).filter(item=>!query||String(item.title||'').toLocaleLowerCase('hi-IN').includes(query)||String(item.content||'').toLocaleLowerCase('hi-IN').includes(query));
+ if(!items.length){const p=document.createElement('p');p.className='hint';p.textContent=query?'इस खोज से कोई पत्र नहीं मिला।':'अभी कोई Blank Letter सेव नहीं है। Blank Letter चुनकर पत्र लिखना शुरू करें।';list.appendChild(p);return;}
  items.forEach(item=>{
   const row=document.createElement('div');row.style.cssText='border:1px solid #e2e8f0;border-radius:9px;padding:10px;margin:8px 0;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap';
   const info=document.createElement('div');info.style.flex='1';info.style.minWidth='150px';
@@ -100,6 +102,7 @@ function saveBlankDraft(){
 function scheduleBlankSave(){if(type.value!=='blank')return;clearTimeout(saveTimer);saveTimer=setTimeout(saveBlankDraft,700);}
 editor.addEventListener('input',scheduleBlankSave);
 renderBlankHistory();
+document.getElementById('historySearch').addEventListener('input',renderBlankHistory);
 const templates={
 dna:'सेवा में,\n[संबंधित अधिकारी / प्रयोगशाला का नाम]\n\nविषय: DNA परीक्षण हेतु नमूना भेजने के संबंध में।\n\nमहोदय/महोदया,\n\nप्रकरण विवरण: [प्रकरण / अपराध क्रमांक]\nथाना: [थाना नाम]\nनमूने का विवरण: [विवरण]\nसंदर्भ / आवश्यक कार्रवाई: [विवरण]\n\nकृपया नियमानुसार आवश्यक कार्रवाई करने का कष्ट करें।\n\nदिनांक: [दिनांक]\nस्थान: [स्थान]\n\n[नाम / पद]\n[थाना / कार्यालय]',
 notice:'कार्यालय: थाना [थाना नाम]\n\nनोटिस\n\nप्रति,\n[नाम एवं पता]\n\nविषय: [विषय]\nसंदर्भ: [प्रकरण / अपराध क्रमांक]\n\nआपको सूचित किया जाता है कि [तथ्य एवं उद्देश्य लिखें]। अतः आपसे अनुरोध / निर्देश है कि [आवश्यक कार्रवाई]।\n\nदिनांक: [दिनांक]     समय: [समय]\nस्थान: [स्थान]\n\n[जारीकर्ता का नाम एवं पद]\n[थाना / कार्यालय]',
