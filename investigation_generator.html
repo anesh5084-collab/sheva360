@@ -80,7 +80,7 @@ resizeEditorBtn.addEventListener('click',()=>{
 });
 function readBlankHistory(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}}
 function writeBlankHistory(items){localStorage.setItem(HISTORY_KEY,JSON.stringify(items));}
-function blankTitle(value){const line=value.split(/\\r?\\n/).map(x=>x.trim()).find(Boolean)||'बिना शीर्षक पत्र';return line.slice(0,48);}
+function blankTitle(value){const line=value.split(/\\r?\n/).map(x=>x.trim()).find(Boolean)||'बिना शीर्षक पत्र';return line.slice(0,48);}
 function renderBlankHistory(){
  const list=document.getElementById('blankHistoryList'); if(!list)return; list.textContent='';
  const query=(document.getElementById('historySearch')?.value||'').trim().toLocaleLowerCase('hi-IN');
@@ -144,13 +144,13 @@ passport:'पासपोर्ट सत्यापन / जाँच प्�
 async function createLetterPdfBlob(text){
  const pageW=794,pageH=1123,margin=66,lineHeight=34;
  const font='22px "Noto Sans Devanagari", Arial, sans-serif';
- const paragraphs=String(text).replace(/\\r\\n/g,'\\n').split('\\n');
+ const paragraphs=String(text).replace(/\r\n/g,'\n').split('\n');
  const pages=[];let canvas=document.createElement('canvas'),ctx;
  function newPage(){canvas=document.createElement('canvas');canvas.width=pageW;canvas.height=pageH;ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,pageW,pageH);ctx.fillStyle='#111';ctx.font=font;ctx.textBaseline='top';pages.push(canvas);}
  newPage();let y=margin;
  for(const paragraph of paragraphs){
   if(!paragraph.trim()){y+=lineHeight;if(y>pageH-margin-lineHeight){newPage();y=margin;}continue;}
-  const words=paragraph.split(/\\s+/);let line='';
+  const words=paragraph.split(/\s+/);let line='';
   for(const word of words){
    const candidate=line?line+' '+word:word;
    if(line&&ctx.measureText(candidate).width>pageW-margin*2){
@@ -165,23 +165,23 @@ async function createLetterPdfBlob(text){
  function addBytes(bytes){chunks.push(bytes);offset+=bytes.length;}
  function addText(str){addBytes(enc.encode(str));}
  const pageCount=pages.length,objectCount=2+pageCount*3;
- addText('%PDF-1.4\\n%Seva360\\n');
+ addText('%PDF-1.4\n%Seva360\n');
  const pageObjIds=[];
  for(let i=0;i<pageCount;i++)pageObjIds.push(3+i*3);
- offsets[1]=offset;addText('1 0 obj\\n<< /Type /Catalog /Pages 2 0 R >>\\nendobj\\n');
- offsets[2]=offset;addText('2 0 obj\\n<< /Type /Pages /Kids ['+pageObjIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageCount+' >>\\nendobj\\n');
+ offsets[1]=offset;addText('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+ offsets[2]=offset;addText('2 0 obj\n<< /Type /Pages /Kids ['+pageObjIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pageCount+' >>\nendobj\n');
  for(let i=0;i<pageCount;i++){
   const pageId=3+i*3,contentId=pageId+1,imageId=pageId+2;
   const jpg=pages[i].toDataURL('image/jpeg',0.92).split(',')[1],binary=atob(jpg),img=new Uint8Array(binary.length);
   for(let j=0;j<binary.length;j++)img[j]=binary.charCodeAt(j);
-  offsets[pageId]=offset;addText(pageId+' 0 obj\\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\\nendobj\\n');
+  offsets[pageId]=offset;addText(pageId+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>\nendobj\n');
   const stream='q 595 0 0 842 0 0 cm /Im0 Do Q';
-  offsets[contentId]=offset;addText(contentId+' 0 obj\\n<< /Length '+stream.length+' >>\\nstream\\n'+stream+'\\nendstream\\nendobj\\n');
-  offsets[imageId]=offset;addText(imageId+' 0 obj\\n<< /Type /XObject /Subtype /Image /Width '+pageW+' /Height '+pageH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.length+' >>\\nstream\\n');addBytes(img);addText('\\nendstream\\nendobj\\n');
+  offsets[contentId]=offset;addText(contentId+' 0 obj\n<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream\nendobj\n');
+  offsets[imageId]=offset;addText(imageId+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+pageW+' /Height '+pageH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.length+' >>\nstream\n');addBytes(img);addText('\nendstream\nendobj\n');
  }
- const xrefOffset=offset;addText('xref\\n0 '+(objectCount+1)+'\\n0000000000 65535 f \\n');
- for(let i=1;i<=objectCount;i++)addText(String(offsets[i]).padStart(10,'0')+' 00000 n \\n');
- addText('trailer\\n<< /Size '+(objectCount+1)+' /Root 1 0 R >>\\nstartxref\\n'+xrefOffset+'\\n%%EOF');
+ const xrefOffset=offset;addText('xref\n0 '+(objectCount+1)+'\n0000000000 65535 f \n');
+ for(let i=1;i<=objectCount;i++)addText(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+ addText('trailer\n<< /Size '+(objectCount+1)+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF');
  return new Blob(chunks,{type:'application/pdf'});
 }
 document.getElementById('sharePdfBtn').addEventListener('click',async()=>{
