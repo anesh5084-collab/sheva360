@@ -85,10 +85,16 @@ function renderBlankHistory(){
   const title=document.createElement('strong');title.style.cssText='font-size:13px;display:block';title.textContent=item.title||'बिना शीर्षक पत्र';
   const date=document.createElement('small');date.style.cssText='color:#64748b;font-size:11px';date.textContent=new Date(item.updatedAt).toLocaleString('hi-IN');
   info.append(title,date);
+  const preview=document.createElement('button');preview.type='button';preview.className='secondary';preview.textContent='देखें';preview.addEventListener('click',()=>{
+   const old=row.querySelector('.history-preview');
+   if(old){old.remove();preview.textContent='देखें';return;}
+   const box=document.createElement('div');box.className='history-preview';box.style.cssText='width:100%;flex-basis:100%;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;font-size:13px;line-height:1.6;color:#172536';box.textContent=item.content||'पत्र खाली है।';
+   row.appendChild(box);preview.textContent='बंद करें';
+  });
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
   const edit=document.createElement('button');edit.type='button';edit.textContent='नया बनाकर एडिट';edit.addEventListener('click',()=>{type.value='blank';currentBlankId=null;editor.value=item.content;editor.focus();statusEl.textContent='पुराने पत्र की नई कॉपी खुल गई है। बदलाव करते ही अलग पत्र के रूप में सेव होगी।';});
   const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='हटाएँ';del.addEventListener('click',()=>{if(confirm('क्या यह सेव किया हुआ पत्र हटाना चाहते हैं?')){writeBlankHistory(readBlankHistory().filter(x=>x.id!==item.id));renderBlankHistory();statusEl.textContent='इतिहास से पत्र हटा दिया गया।';}});
-  actions.append(edit,del);row.append(info,actions);list.appendChild(row);
+  actions.append(preview,edit,del);row.append(info,actions);list.appendChild(row);
  });
 }
 function saveBlankDraft(){
