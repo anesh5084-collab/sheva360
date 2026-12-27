@@ -102,7 +102,7 @@ document.getElementById('copyBtn').addEventListener('click',async()=>{try{await 
 document.getElementById('pdfBtn').addEventListener('click',()=>{
  if(!editor.value.trim()){statusEl.textContent='पहले पत्र लिखें।';return;}
  const printDoc=document.getElementById('printDocument');
- printDoc.textContent=editor.value.replace(/\\r\\n/g,'\\n');
+ printDoc.textContent=editor.value.replace(/\r\n/g,'\n');
  window.print();
 });
 document.getElementById('clearBtn').addEventListener('click',()=>{if(confirm('क्या पूरा पत्र साफ करना चाहते हैं?')){editor.value='';currentBlankId=null;statusEl.textContent='पत्र साफ कर दिया गया।';}});
@@ -118,12 +118,12 @@ editor.addEventListener('keydown',e=>{
 });
 function formatSpokenText(value){
  return value
-  .replace(/\\s*(?:नई लाइन|अगली लाइन|next line|new line)\\s*/gi,'\\n')
-  .replace(/\\s*(?:नया पैराग्राफ|अगला पैराग्राफ|new paragraph)\\s*/gi,'\\n\\n')
-  .replace(/\\s*(?:पूर्ण विराम|फुल स्टॉप|full stop)\\s*/gi,'। ')
-  .replace(/\\s*(?:अल्प विराम|कॉमा|comma)\\s*/gi,', ')
-  .replace(/[ \\t]+\\n/g,'\\n')
-  .replace(/\\n[ \\t]+/g,'\\n');
+  .replace(/\s*(?:नई लाइन|अगली लाइन|next line|new line)\s*/gi,'\n')
+  .replace(/\s*(?:नया पैराग्राफ|अगला पैराग्राफ|new paragraph)\s*/gi,'\n\n')
+  .replace(/\s*(?:पूर्ण विराम|फुल स्टॉप|full stop)\s*/gi,'। ')
+  .replace(/\s*(?:अल्प विराम|कॉमा|comma)\s*/gi,', ')
+  .replace(/[ \t]+\n/g,'\n')
+  .replace(/\n[ \t]+/g,'\n');
 }
 let recognition=null;
 const voiceBtn=document.getElementById('voiceBtn'),stopBtn=document.getElementById('stopVoice');
