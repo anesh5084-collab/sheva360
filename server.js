@@ -916,14 +916,35 @@ app.get("/api/contacts", requireAuth, async (req, res, next) => {
     for (const key of ["state", "district", "policeStation"]) {
       if (req.query[key]) filter[key] = String(req.query[key]).slice(0, 120);
     }
-    const contacts = await Contact.find(filter)
+    // Account directory is derived from User records so transfers, approvals and
+    // account deletion are reflected automatically without a second contact record.
+    const accounts = await User.find({}).select("username fullName role phone state district policeStation approvalStatus isActive").sort({ role: 1, fullName: 1 }).lean();
+    const accountContacts = accounts.filter(person =>
+      (!filter.state || person.state === filter.state) &&
+      (!filter.district || person.district === filter.district) &&
+      (!filter.policeStation || person.policeStation === filter.policeStation)
+    ).map(person => ({
+      _id: "account-" + String(person._id),
+      source: "account",
+      accountId: String(person._id),
+      name: person.fullName || person.username,
+      designation: ({ administration: "Administration", admin: "Admin", sho: "SHO", hcm: "HCM", reader: "Reader", user: "User" })[person.role] || person.role,
+      role: person.role,
+      batchNumber: "",
+      mobile: person.phone || "",
+      state: person.state || "",
+      district: person.district || "",
+      policeStation: person.policeStation || "",
+      status: person.approvalStatus || (person.isActive ? "approved" : "pending"),
+      isActive: Boolean(person.isActive)
+    }));
+    const extras = await Contact.find(filter)
       .populate("addedBy", "username fullName role")
       .populate("approvedBy", "username fullName role")
       .sort({ name: 1 }).lean();
-    res.json(contacts);
+    res.json([...accountContacts, ...extras.map(contact => ({ ...contact, source: "additional", role: "additional" }))]);
   } catch (error) { next(error); }
 });
-
 app.post("/api/contacts/request", requireAuth, async (req, res, next) => {
   try {
     const data = cleanContactInput(req.body);
