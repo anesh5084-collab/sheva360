@@ -117,7 +117,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.35;ba
 </form>
 <form id="registerForm" class="hidden">
 <div class="field"><label for="fullName">पूरा नाम *</label><input id="fullName" required maxlength="100" placeholder="अपना पूरा नाम लिखें"></div>
-<div class="field"><label for="phone">मोबाइल नंबर</label><input id="phone" maxlength="20" inputmode="tel" placeholder="मोबाइल नंबर"></div>
+<div class="field"><label for="phone">मोबाइल नंबर *</label><input id="phone" type="tel" required minlength="10" maxlength="10" inputmode="numeric" pattern="[6-9][0-9]{9}" title="10 अंकों का वैध भारतीय मोबाइल नंबर लिखें" placeholder="10 अंकों का मोबाइल नंबर"></div>
 <div class="field"><label for="role">Account Type *</label><select id="role" required><option value="admin">Admin (District)</option><option value="sho">SHO (Police Station)</option><option value="user">User</option><option value="hcm">HCM</option><option value="reader">Reader</option></select></div>
 <div class="field"><label for="regState">State *</label><select id="regState" required><option value="">State चुनें</option></select></div>
 <div class="field" id="regDistrictWrap"><label for="regDistrict">District *</label><select id="regDistrict" required><option value="">पहले State चुनें</option></select></div>
