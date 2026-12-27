@@ -9,11 +9,18 @@ header{background:#0f2a44;color:#fff;text-align:center;padding:18px 14px;border-
 h1{font-size:20px;margin:0}header p{font-size:12px;color:#d5e5f4;margin:6px 0 0}
 main{max-width:850px;margin:auto;padding:16px 13px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:13px;padding:15px;margin-bottom:13px;box-shadow:0 3px 12px #102d4b0a}
 label{display:block;font-weight:700;font-size:13px;margin:0 0 7px}select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px;font:14px Arial;color:#172536;background:#fff}
-textarea{min-height:300px;line-height:1.65;resize:vertical}.hint{font-size:12px;color:#64748b;line-height:1.5;margin:7px 0 0}
+textarea{min-height:300px;line-height:1.65;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}.hint{font-size:12px;color:#64748b;line-height:1.5;margin:7px 0 0}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}button{border:0;border-radius:9px;padding:11px 14px;font-weight:700;font-size:13px;cursor:pointer;background:#0f2a44;color:white}
 button.secondary{background:#e2e8f0;color:#172536}button.voice{background:#0f766e}button:disabled{opacity:.55}
 .status{font-size:12px;color:#0f766e;min-height:16px;margin-top:7px}.back{display:block;margin:14px auto;background:#334155}
-@media print{body{background:#fff}header,.no-print{display:none!important}main{padding:0;max-width:none}.panel{border:0;box-shadow:none;padding:0}textarea{border:0;min-height:0;height: auto;overflow:visible;padding:0;font-size:13pt;color:#000}}
+#printDocument{display:none}
+@media print{
+ @page{size:A4;margin:22mm 20mm}
+ html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important}
+ body *{visibility:hidden!important}
+ #printDocument,#printDocument *{visibility:visible!important}
+ #printDocument{display:block!important;position:absolute;left:0;top:0;width:100%;font-family:"Noto Sans Devanagari",Arial,sans-serif;font-size:13pt;line-height:1.8;color:#000;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+}
 </style></head>
 <body>
 <header><h1>🔎 Investigation Letter Generator</h1><p>Seva360 • जाँच संबंधी पत्र तैयार करें</p></header>
@@ -38,7 +45,7 @@ button.secondary{background:#e2e8f0;color:#172536}button.voice{background:#0f766
 <div class="actions"><button class="voice" id="voiceBtn" type="button">🎙️ बोलकर लिखें</button><button class="secondary" id="stopVoice" type="button" disabled>रोकें</button></div>
 <p class="hint">माइक्रोफोन सुविधा ब्राउज़र पर निर्भर है। पहली बार अनुमति माँगी जा सकती है। बोलने के बाद टेक्स्ट नीचे एडिट कर सकते हैं।</p>
 </div>
-<textarea id="letterText" aria-label="पत्र की सामग्री" placeholder="यहाँ अपना पत्र लिखें या बोलकर लिखें..."></textarea>
+<textarea id="letterText" aria-label="पत्र की सामग्री" placeholder="यहाँ अपना पत्र लिखें या बोलकर लिखें..."></textarea>\n<div id="printDocument" aria-hidden="true"></div>
 <div class="actions no-print"><button id="copyBtn">📋 Copy</button><button id="pdfBtn">📄 Print / PDF</button><button class="secondary" id="clearBtn">साफ करें</button></div>
 <div class="status no-print" id="status" role="status"></div>
 </section>
@@ -92,12 +99,35 @@ passport:'पासपोर्ट सत्यापन / जाँच प्�
 };
 document.getElementById('loadTemplate').addEventListener('click',()=>{const key=type.value;if(!key){statusEl.textContent='पहले पत्र का प्रकार चुनें।';return;}if(key==='blank')currentBlankId=null;editor.value=key==='blank'?'सेवा में,\n[प्राप्तकर्ता]\n\nविषय: [विषय]\n\nमहोदय/महोदया,\n\n[अपना पत्र यहाँ लिखें...]\n\nदिनांक: [दिनांक]\n\n[नाम / पद]\n[थाना / कार्यालय]':templates[key];statusEl.textContent='प्रारूप खुल गया है। कोष्ठक वाले विवरण भरकर आवश्यक बदलाव करें।';if(key==='blank')saveBlankDraft();});
 document.getElementById('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(editor.value);statusEl.textContent='पत्र कॉपी हो गया।';}catch(e){editor.focus();editor.select();try{document.execCommand('copy');statusEl.textContent='पत्र कॉपी हो गया।';}catch(_){statusEl.textContent='कॉपी नहीं हुआ; टेक्स्ट चुनकर कॉपी करें।';}}});
-document.getElementById('pdfBtn').addEventListener('click',()=>{if(!editor.value.trim()){statusEl.textContent='पहले पत्र लिखें।';return;}window.print();});
+document.getElementById('pdfBtn').addEventListener('click',()=>{
+ if(!editor.value.trim()){statusEl.textContent='पहले पत्र लिखें।';return;}
+ const printDoc=document.getElementById('printDocument');
+ printDoc.textContent=editor.value.replace(/\\r\\n/g,'\\n');
+ window.print();
+});
 document.getElementById('clearBtn').addEventListener('click',()=>{if(confirm('क्या पूरा पत्र साफ करना चाहते हैं?')){editor.value='';currentBlankId=null;statusEl.textContent='पत्र साफ कर दिया गया।';}});
 document.getElementById('backBtn').addEventListener('click',()=>{window.location.href='/latter_generat.html';});
+// Tab key inserts a real tab character instead of moving focus away.
+editor.addEventListener('keydown',e=>{
+ if(e.key==='Tab'){
+  e.preventDefault();
+  const start=editor.selectionStart,end=editor.selectionEnd;
+  editor.setRangeText('    ',start,end,'end');
+  editor.dispatchEvent(new Event('input',{bubbles:true}));
+ }
+});
+function formatSpokenText(value){
+ return value
+  .replace(/\\s*(?:नई लाइन|अगली लाइन|next line|new line)\\s*/gi,'\\n')
+  .replace(/\\s*(?:नया पैराग्राफ|अगला पैराग्राफ|new paragraph)\\s*/gi,'\\n\\n')
+  .replace(/\\s*(?:पूर्ण विराम|फुल स्टॉप|full stop)\\s*/gi,'। ')
+  .replace(/\\s*(?:अल्प विराम|कॉमा|comma)\\s*/gi,', ')
+  .replace(/[ \\t]+\\n/g,'\\n')
+  .replace(/\\n[ \\t]+/g,'\\n');
+}
 let recognition=null;
 const voiceBtn=document.getElementById('voiceBtn'),stopBtn=document.getElementById('stopVoice');
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang='hi-IN';recognition.continuous=true;recognition.interimResults=true;let finalText='';recognition.onstart=()=>{finalText=editor.value;voiceBtn.disabled=true;stopBtn.disabled=false;statusEl.textContent='सुन रहा है... बोलना शुरू करें।';};recognition.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=(finalText?' ':'')+e.results[i][0].transcript;else interim+=e.results[i][0].transcript;}editor.value=finalText+(interim?' '+interim:'');};recognition.onerror=e=>{statusEl.textContent='Voice सुविधा में समस्या: '+e.error+'. आप टाइप कर सकते हैं।';};recognition.onend=()=>{voiceBtn.disabled=false;stopBtn.disabled=true;statusEl.textContent='Voice input बंद हुआ। टेक्स्ट जाँचकर एडिट करें।';};voiceBtn.addEventListener('click',()=>{try{recognition.start();}catch(e){statusEl.textContent='Voice input पहले से चल रहा है।';}});stopBtn.addEventListener('click',()=>recognition.stop());}
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang='hi-IN';recognition.continuous=true;recognition.interimResults=true;let finalText='';recognition.onstart=()=>{finalText=editor.value;voiceBtn.disabled=true;stopBtn.disabled=false;statusEl.textContent='सुन रहा है... बोलना शुरू करें।';};recognition.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=(finalText?' ':'')+formatSpokenText(e.results[i][0].transcript);else interim+=formatSpokenText(e.results[i][0].transcript);}editor.value=finalText+(interim?' '+interim:'');editor.dispatchEvent(new Event('input',{bubbles:true}));};recognition.onerror=e=>{statusEl.textContent='Voice सुविधा में समस्या: '+e.error+'. आप टाइप कर सकते हैं।';};recognition.onend=()=>{voiceBtn.disabled=false;stopBtn.disabled=true;statusEl.textContent='Voice input बंद हुआ। टेक्स्ट जाँचकर एडिट करें।';};voiceBtn.addEventListener('click',()=>{try{recognition.start();}catch(e){statusEl.textContent='Voice input पहले से चल रहा है।';}});stopBtn.addEventListener('click',()=>recognition.stop());}
 else{voiceBtn.disabled=true;voiceBtn.title='इस ब्राउज़र में Speech-to-Text उपलब्ध नहीं है';statusEl.textContent='इस ब्राउज़र में voice-to-text सपोर्ट नहीं है; आप टाइप कर सकते हैं।';}
 </script></body></html>
