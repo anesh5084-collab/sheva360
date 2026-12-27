@@ -9,7 +9,7 @@ header{background:#0f2a44;color:#fff;text-align:center;padding:18px 14px;border-
 h1{font-size:20px;margin:0}header p{font-size:12px;color:#d5e5f4;margin:6px 0 0}
 main{max-width:850px;margin:auto;padding:16px 13px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:13px;padding:15px;margin-bottom:13px;box-shadow:0 3px 12px #102d4b0a}
 label{display:block;font-weight:700;font-size:13px;margin:0 0 7px}select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px;font:14px Arial;color:#172536;background:#fff}
-textarea{min-height:300px;line-height:1.65;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}.hint{font-size:12px;color:#64748b;line-height:1.5;margin:7px 0 0}
+textarea{height:42vh;min-height:300px;max-height:78vh;line-height:1.65;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;overflow-y:auto;overscroll-behavior:contain}.hint{font-size:12px;color:#64748b;line-height:1.5;margin:7px 0 0}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}button{border:0;border-radius:9px;padding:11px 14px;font-weight:700;font-size:13px;cursor:pointer;background:#0f2a44;color:white}
 button.secondary{background:#e2e8f0;color:#172536}button.voice{background:#0f766e}button:disabled{opacity:.55}
 .status{font-size:12px;color:#0f766e;min-height:16px;margin-top:7px}.back{display:block;margin:14px auto;background:#334155}
@@ -59,7 +59,30 @@ button.secondary{background:#e2e8f0;color:#172536}button.voice{background:#0f766
 <script>
 const type=document.getElementById('letterType'), editor=document.getElementById('letterText'), statusEl=document.getElementById('status');
 const HISTORY_KEY='seva360_blank_letter_history_v1';
-let currentBlankId=null, saveTimer=null;
+let currentBlankId=null, saveTimer=null, editorExpanded=false;
+const resizeEditorBtn=document.getElementById('resizeEditorBtn');
+function applyEditorSize(){
+ editor.style.height=editorExpanded?'78vh':'42vh';
+ resizeEditorBtn.textContent=editorExpanded?'↕️ सामान्य आकार करें':'↕️ बॉक्स बड़ा करें';
+}
+resizeEditorBtn.addEventListener('click',()=>{
+ editorExpanded=!editorExpanded;applyEditorSize();
+ editor.scrollTop=editor.scrollHeight;editor.focus();
+});
+function keepCaretVisible(){
+ requestAnimationFrame(()=>{
+  const lineHeight=parseFloat(getComputedStyle(editor).lineHeight)||24;
+  const caretLine=editor.value.slice(0,editor.selectionStart).split('\\n').length;
+  const caretBottom=caretLine*lineHeight;
+  const visibleBottom=editor.scrollTop+editor.clientHeight;
+  if(caretBottom>visibleBottom-lineHeight*2)editor.scrollTop=caretBottom-editor.clientHeight+lineHeight*3;
+  const rect=editor.getBoundingClientRect();
+  if(rect.bottom>window.innerHeight-24)window.scrollBy({top:rect.bottom-window.innerHeight+40,behavior:'auto'});
+ });
+}
+editor.addEventListener('input',keepCaretVisible);
+editor.addEventListener('keyup',keepCaretVisible);
+editor.addEventListener('click',keepCaretVisible);
 function readBlankHistory(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(v)?v:[];}catch(e){return [];}}
 function writeBlankHistory(items){localStorage.setItem(HISTORY_KEY,JSON.stringify(items));}
 function blankTitle(value){const line=value.split(/\\r?\\n/).map(x=>x.trim()).find(Boolean)||'बिना शीर्षक पत्र';return line.slice(0,48);}
@@ -128,6 +151,6 @@ function formatSpokenText(value){
 let recognition=null;
 const voiceBtn=document.getElementById('voiceBtn'),stopBtn=document.getElementById('stopVoice');
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang='hi-IN';recognition.continuous=true;recognition.interimResults=true;let finalText='';recognition.onstart=()=>{finalText=editor.value;voiceBtn.disabled=true;stopBtn.disabled=false;statusEl.textContent='सुन रहा है... बोलना शुरू करें।';};recognition.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=(finalText?' ':'')+formatSpokenText(e.results[i][0].transcript);else interim+=formatSpokenText(e.results[i][0].transcript);}editor.value=finalText+(interim?' '+interim:'');editor.dispatchEvent(new Event('input',{bubbles:true}));};recognition.onerror=e=>{statusEl.textContent='Voice सुविधा में समस्या: '+e.error+'. आप टाइप कर सकते हैं।';};recognition.onend=()=>{voiceBtn.disabled=false;stopBtn.disabled=true;statusEl.textContent='Voice input बंद हुआ। टेक्स्ट जाँचकर एडिट करें।';};voiceBtn.addEventListener('click',()=>{try{recognition.start();}catch(e){statusEl.textContent='Voice input पहले से चल रहा है।';}});stopBtn.addEventListener('click',()=>recognition.stop());}
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang='hi-IN';recognition.continuous=true;recognition.interimResults=true;let finalText='';recognition.onstart=()=>{finalText=editor.value;voiceBtn.disabled=true;stopBtn.disabled=false;statusEl.textContent='सुन रहा है... बोलना शुरू करें।';};recognition.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal)finalText+=(finalText?' ':'')+formatSpokenText(e.results[i][0].transcript);else interim+=formatSpokenText(e.results[i][0].transcript);}editor.value=finalText+(interim?' '+interim:'');editor.dispatchEvent(new Event('input',{bubbles:true}));keepCaretVisible();};recognition.onerror=e=>{statusEl.textContent='Voice सुविधा में समस्या: '+e.error+'. आप टाइप कर सकते हैं।';};recognition.onend=()=>{voiceBtn.disabled=false;stopBtn.disabled=true;statusEl.textContent='Voice input बंद हुआ। टेक्स्ट जाँचकर एडिट करें।';};voiceBtn.addEventListener('click',()=>{try{recognition.start();}catch(e){statusEl.textContent='Voice input पहले से चल रहा है।';}});stopBtn.addEventListener('click',()=>recognition.stop());}
 else{voiceBtn.disabled=true;voiceBtn.title='इस ब्राउज़र में Speech-to-Text उपलब्ध नहीं है';statusEl.textContent='इस ब्राउज़र में voice-to-text सपोर्ट नहीं है; आप टाइप कर सकते हैं।';}
 </script></body></html>
