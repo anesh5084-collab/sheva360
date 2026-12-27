@@ -696,7 +696,7 @@ app.get("/api/approvals/pending", requireAuth, requireRole("administration", "ad
         ? { role: "sho", state: req.user.state, district: req.user.district }
         : { role: { $in: ["user", "hcm", "reader"] }, state: req.user.state, district: req.user.district, policeStation: req.user.policeStation };
     const pending = await User.find({ ...scope, approvalStatus: "pending" }).select("username fullName role phone state district policeStation createdAt").lean();
-    res.json(pending);
+    res.json(pending.map(account => ({ ...account, approverRole: req.user.role })));
   } catch (error) { next(error); }
 });
 
