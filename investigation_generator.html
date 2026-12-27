@@ -99,7 +99,17 @@ function renderBlankHistory(){
    row.appendChild(box);preview.textContent='बंद करें';
   });
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
-  const edit=document.createElement('button');edit.type='button';edit.textContent='नया बनाकर एडिट';edit.addEventListener('click',()=>{type.value='blank';currentBlankId=null;editor.value=item.content;editor.focus();statusEl.textContent='पुराने पत्र की नई कॉपी खुल गई है। बदलाव करते ही अलग पत्र के रूप में सेव होगी।';});
+  const edit=document.createElement('button');edit.type='button';edit.textContent='नया बनाकर एडिट';edit.addEventListener('click',()=>{
+   if(historyPanel.classList.contains('history-fullscreen')){
+    historyPanel.classList.remove('history-fullscreen');
+    document.body.classList.remove('history-lock');
+    historyZoomBtn.textContent='⛶ फुल स्क्रीन';
+   }
+   type.value='blank';currentBlankId=null;editor.value=item.content;
+   document.getElementById('letterType').scrollIntoView({behavior:'smooth',block:'start'});
+   setTimeout(()=>editor.focus(),350);
+   statusEl.textContent='पुराने पत्र की नई कॉपी खुल गई है। बदलाव करते ही अलग पत्र के रूप में सेव होगी।';
+  });
   const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='हटाएँ';del.addEventListener('click',()=>{if(confirm('क्या यह सेव किया हुआ पत्र हटाना चाहते हैं?')){writeBlankHistory(readBlankHistory().filter(x=>x.id!==item.id));renderBlankHistory();statusEl.textContent='इतिहास से पत्र हटा दिया गया।';}});
   actions.append(preview,edit,del);row.append(info,actions);list.appendChild(row);
  });
