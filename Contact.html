@@ -123,6 +123,9 @@
   .pending-name { font-size:16px; font-weight:700; color:var(--text); }
   .pending-meta { font-size:13px; color:var(--muted); margin-top:4px; }
   .pending-badge { background:#fef3c7; color:#92400e; font-size:11px; font-weight:700; padding:3px 8px; border-radius:4px; }
+  .status-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:4px 8px;border-radius:5px;white-space:nowrap}
+  .status-approved{background:#dcfce7;color:#166534}
+  .status-pending{background:#fef3c7;color:#92400e}
   .pending-actions { display:flex; gap:8px; }
   .btn-approve { background:var(--green); color:#fff; padding:8px 16px; border-radius:6px; border:none; font-family:'Rajdhani',sans-serif; font-weight:600; font-size:13px; cursor:pointer; }
   .btn-approve:hover { background:#15803d; }
@@ -202,7 +205,7 @@
 <!-- MAIN -->
 <div class="main">
 
-  <!-- TABS (admin only) -->
+  <!-- TABS: सभी users को Contacts और Pending Requests दिखेंगे -->
   <div class="tabs" id="tabsSection" style="display:none;">
     <button class="tab active" onclick="switchTab('contacts')" id="tab-contacts">
       📋 Contacts <span class="count" id="contactCount">0</span>
@@ -302,15 +305,11 @@ async function init() {
     const res = await fetch("/api/me");
     currentUser = await res.json();
 
-    // Admin को tabs और Add button दिखाओ
-    if (currentUser.role === "admin") {
-      document.getElementById("tabsSection").style.display = "flex";
-      document.getElementById("addBtn").style.display = "inline-block";
-      loadPending();
-    } else {
-      document.getElementById("addBtn").style.display = "inline-block";
-      document.getElementById("addBtn").textContent = "📤 Request भेजो";
-    }
+    // सभी roles को contacts और pending requests दिखें; केवल User की entry approval में जाएगी
+    document.getElementById("tabsSection").style.display = "flex";
+    document.getElementById("addBtn").style.display = "inline-block";
+    document.getElementById("addBtn").textContent = currentUser.role === "user" ? "📤 Request भेजो" : "+ Add Contact";
+    loadPending();
 
     await loadContacts();
     buildFilterOptions();
@@ -356,13 +355,18 @@ function renderContacts(contacts) {
           <div class="card-name">${c.name}</div>
           <div class="card-desig">${c.designation}</div>
         </div>
-        <div class="card-batch">#${c.batchNumber}</div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <div class="card-batch">#${c.batchNumber || '-'}</div>
+          <span class="status-badge ${c.status === 'approved' ? 'status-approved' : 'status-pending'}">${c.status === 'approved' ? '✓ Approved' : '⏳ Pending Approval'}</span>
+        </div>
       </div>
       <div class="card-body">
         <div class="card-info">
           <div class="info-row"><span class="info-icon">🏛️</span> <span>${c.policeStation}</span></div>
           <div class="info-row"><span class="info-icon">🏙️</span> ${c.district}, ${c.state}</div>
           <div class="info-row"><span class="info-icon">📱</span> <span>${c.mobile}</span></div>
+          <div class="info-row"><span class="info-icon">👤</span> जोड़ा: <span>${c.addedBy?.fullName || c.addedBy?.username || 'Unknown'} (${roleLabel(c.addedBy?.role)})</span></div>
+          ${c.status === 'approved' ? `<div class="info-row"><span class="info-icon">✅</span> ${c.approvedBy ? 'मंजूरी: ' + (c.approvedBy.fullName || c.approvedBy.username) : 'स्वतः Approved'}</div>` : ''}
         </div>
         <div class="card-actions">
           <button class="btn-call" onclick="callContact('${c.mobile}')">📞 Call</button>
@@ -382,6 +386,7 @@ function renderContacts(contacts) {
 // Pending Load (Admin)
 async function loadPending() {
   const res = await fetch("/api/admin/contact-requests");
+  if (!res.ok) throw new Error("Pending requests could not be loaded.");
   const pending = await res.json();
   document.getElementById("pendingCount").textContent = pending.length;
 
@@ -395,14 +400,14 @@ async function loadPending() {
       <div class="pending-info">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
           <div class="pending-name">${c.name}</div>
-          <span class="pending-badge">⏳ Pending</span>
+          <span class="pending-badge">⏳ Pending Approval</span>
         </div>
         <div class="pending-meta">${c.designation} | #${c.batchNumber} | ${c.policeStation}, ${c.district}, ${c.state}</div>
-        <div class="pending-meta">📱 ${c.mobile} | Added by: ${c.addedBy}</div>
+        <div class="pending-meta">📱 ${c.mobile} | Added by: ${c.addedBy?.fullName || c.addedBy?.username || 'Unknown'} (${roleLabel(c.addedBy?.role)})</div>
       </div>
       <div class="pending-actions">
-        <button class="btn-approve" onclick="approveContact('${c._id}')">✅ Approve</button>
-        <button class="btn-reject" onclick="deleteContact('${c._id}')">❌ Reject</button>
+        ${currentUser && ['hcm','reader','sho'].includes(currentUser.role) ? `<button class="btn-approve" onclick="approveContact('${c._id}')">✅ Approve</button>` : ''}
+        ${currentUser && currentUser.role === 'admin' ? `<button class="btn-reject" onclick="deleteContact('${c._id}')">❌ Reject</button>` : ''}
       </div>
     </div>
   `).join('');
@@ -455,15 +460,22 @@ function resetFilters() {
 }
 
 // Actions
+function roleLabel(role) {
+  return ({user:"User",hcm:"HCM",reader:"Reader",sho:"SHO",admin:"Admin",administration:"Administration"})[role] || "Unknown";
+}
 function callContact(mobile) { window.location.href = `tel:${mobile}`; }
 function smsContact(mobile) { window.location.href = `sms:${mobile}`; }
 function whatsappContact(mobile) { window.open(`https://wa.me/91${mobile}`, '_blank'); }
 
 async function approveContact(id) {
-  await fetch(`/api/admin/contact-approve/${id}`, { method:'POST' });
-  showToast("✅ Contact Approve हो गया!", "success");
-  loadPending();
-  loadContacts();
+  try {
+    const res = await fetch(`/api/admin/contact-approve/${id}`, { method:'POST' });
+    const result = await res.json();
+    if (!res.ok || !result.success) throw new Error(result.error || "Approval नहीं हुआ।");
+    showToast("✅ Contact Approve हो गया!", "success");
+    await loadPending();
+    await loadContacts();
+  } catch (error) { showToast("❌ " + error.message, "error"); }
 }
 
 async function deleteContact(id) {
