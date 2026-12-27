@@ -671,7 +671,7 @@ app.post("/register", registrationLimiter, async (req, res, next) => {
     const username = String(req.body.username || "").trim();
     const password = String(req.body.password || "");
     const fullName = String(req.body.fullName || "").trim();
-    const phone = String(req.body.phone || "").trim();
+    const phone = String(req.body.phone || "").replace(/\D/g, "");
     const role = String(req.body.role || "");
     const state = String(req.body.state || "").trim();
     const district = String(req.body.district || "").trim();
@@ -679,7 +679,8 @@ app.post("/register", registrationLimiter, async (req, res, next) => {
     if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username) || password.length < 8 || password.length > 200) return res.status(400).json({ error: "Valid username and password (8+ characters) are required." });
     if (!["admin", "sho", "user", "hcm", "reader"].includes(role)) return res.status(400).json({ error: "Invalid registration role." });
     if (!state || (role !== "administration" && !district) || (["sho","user","hcm","reader"].includes(role) && !policeStation)) return res.status(400).json({ error: "Please select the required State, District and Police Station." });
-    if (fullName.length > 100 || phone.length > 20) return res.status(400).json({ error: "Name or phone is too long." });
+    if (fullName.length > 100) return res.status(400).json({ error: "Name is too long." });
+    if (!/^[6-9][0-9]{9}$/.test(phone)) return res.status(400).json({ error: "कृपया 10 अंकों का वैध भारतीय मोबाइल नंबर दर्ज करें।" });
     const existing = await User.findOne({ username });
     if (existing) return res.status(409).json({ error: "Username already exists." });
     const user = await User.create({ username, passwordHash: await bcrypt.hash(password, 12), fullName, phone, role, state, district, policeStation, approvalStatus: "pending", isActive: false, allowedForMap: false });
