@@ -678,7 +678,7 @@ app.post("/register", registrationLimiter, async (req, res, next) => {
     const policeStation = String(req.body.policeStation || "").trim();
     if (!/^[a-zA-Z0-9._-]{3,50}$/.test(username) || password.length < 8 || password.length > 200) return res.status(400).json({ error: "Valid username and password (8+ characters) are required." });
     if (!["admin", "sho", "user", "hcm", "reader"].includes(role)) return res.status(400).json({ error: "Invalid registration role." });
-    if (!state || (role !== "administration" && !district) || !policeStation || policeStation.length > 120) return res.status(400).json({ error: "State, District और Police Station का नाम अनिवार्य है।" });
+    if (!state || !district || (role !== "admin" && (!policeStation || policeStation.length > 120))) return res.status(400).json({ error: "State और District अनिवार्य हैं। Police Station केवल Admin के लिए आवश्यक नहीं है।" });
     if (fullName.length > 100) return res.status(400).json({ error: "Name is too long." });
     if (!/^[6-9][0-9]{9}$/.test(phone)) return res.status(400).json({ error: "कृपया 10 अंकों का वैध भारतीय मोबाइल नंबर दर्ज करें।" });
     const existing = await User.findOne({ username });
@@ -717,10 +717,10 @@ app.post("/api/approvals/:id/decision", requireAuth, requireRole("administration
     const phone = String(req.body.phone ?? target.phone ?? "").replace(/\D/g, "");
     const state = String(req.body.state ?? target.state ?? "").trim();
     const district = String(req.body.district ?? target.district ?? "").trim();
-    const policeStation = String(req.body.policeStation ?? target.policeStation ?? "").trim();
+    const policeStation = target.role === "admin" ? "" : String(req.body.policeStation ?? target.policeStation ?? "").trim();
     if (!fullName || fullName.length > 100) return res.status(400).json({ error: "पूरा नाम सही दर्ज करें।" });
     if (!/^[6-9][0-9]{9}$/.test(phone)) return res.status(400).json({ error: "10 अंकों का वैध मोबाइल नंबर दर्ज करें।" });
-    if (!state || state.length > 100 || (target.role !== "administration" && !district) || district.length > 100 || !policeStation || policeStation.length > 120) return res.status(400).json({ error: "State, District और Police Station की जानकारी सही भरें।" });
+    if (!state || state.length > 100 || !district || district.length > 100 || (target.role !== "admin" && (!policeStation || policeStation.length > 120))) return res.status(400).json({ error: "State और District अनिवार्य हैं। Police Station केवल Admin के लिए आवश्यक नहीं है।" });
     // Lower-level approvers cannot move an account outside their own jurisdiction.
     if (req.user.role === "admin" && (state !== req.user.state || district !== req.user.district)) return res.status(403).json({ error: "Admin केवल अपने State और District में जानकारी बदल सकता है।" });
     if (req.user.role === "sho" && (state !== req.user.state || district !== req.user.district || policeStation !== req.user.policeStation)) return res.status(403).json({ error: "SHO केवल अपने Police Station के अंतर्गत जानकारी Approve कर सकता है।" });
