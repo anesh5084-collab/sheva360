@@ -990,8 +990,8 @@ app.delete("/api/admin/contact-delete/:id", requireAuth, requireRole("admin"), a
   } catch (error) { next(error); }
 });
 
-// Offline sync: clients may upload queued contact requests only. Approval/edit/delete
-// remain online admin actions so an offline client cannot bypass server permissions.
+// Offline sync: clients may upload queued contact requests only. Approval remains
+// an online HCM/Reader/SHO action for the same police station; edit/delete remain admin actions.
 app.post("/api/contacts/sync", requireAuth, async (req, res, next) => {
   try {
     const changes = Array.isArray(req.body.changes) ? req.body.changes : [];
