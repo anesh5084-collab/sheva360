@@ -365,7 +365,7 @@ function renderContacts(contacts) {
           <div class="info-row"><span class="info-icon">🏛️</span> <span>${c.policeStation}</span></div>
           <div class="info-row"><span class="info-icon">🏙️</span> ${c.district}, ${c.state}</div>
           <div class="info-row"><span class="info-icon">📱</span> <span>${c.mobile}</span></div>
-          <div class="info-row"><span class="info-icon">👤</span> जोड़ा: <span>${c.addedBy?.fullName || c.addedBy?.username || 'Unknown'} (${roleLabel(c.addedBy?.role)})</span></div>
+          <div class="info-row"><span class="info-icon">👤</span> जोड़ा: <span>${c.addedBy?.fullName || c.addedBy?.username || 'Unknown'} (${roleLabel(c.addedBy?.role)}${c.status === 'approved' ? ' ✓' : ''})</span></div>
           ${c.status === 'approved' ? `<div class="info-row"><span class="info-icon">✅</span> ${c.approvedBy ? 'मंजूरी: ' + (c.approvedBy.fullName || c.approvedBy.username) : 'स्वतः Approved'}</div>` : ''}
         </div>
         <div class="card-actions">
@@ -568,7 +568,7 @@ async function submitRequest() {
     showToast(editId ? "✅ Contact Update हो गया!" : "✅ Contact Request भेज दी गई!", "success");
     closeModal();
     await loadContacts();
-    if (currentUser.role === "admin") await loadPending();
+    await loadPending();
   } catch (error) {
     showToast("❌ " + error.message, "error");
   }
@@ -600,7 +600,7 @@ async function syncPendingContactRequests() {
     }
     const failed = (result.results || []).filter(item => !item.success).length;
     showToast(failed ? `⚠️ Sync हुई; ${failed} Request बाकी है` : "✅ Offline Contact Request Sync हो गई", failed ? "error" : "success");
-    if (currentUser.role === "admin") await loadPending();
+    await loadPending();
   } catch (error) {
     console.warn("Contact sync postponed:", error.message);
   }
