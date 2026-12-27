@@ -308,7 +308,7 @@ async function init() {
     // सभी roles को contacts और pending requests दिखें; केवल User की entry approval में जाएगी
     document.getElementById("tabsSection").style.display = "flex";
     document.getElementById("addBtn").style.display = "inline-block";
-    document.getElementById("addBtn").textContent = currentUser.role === "user" ? "📤 Request भेजो" : "+ Add Contact";
+    document.getElementById("addBtn").textContent = "+ Additional Add Contact";
     loadPending();
 
     await loadContacts();
@@ -344,45 +344,48 @@ async function loadContacts() {
 }
 function renderContacts(contacts) {
   const grid = document.getElementById("contactGrid");
-  if (!contacts.length) {
-    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">📭</div><h3>कोई Contact नहीं मिला</h3><p>Filter बदलो या नया contact add करो</p></div>`;
-    return;
-  }
-  grid.innerHTML = contacts.map((c, i) => `
-    <div class="contact-card" style="animation-delay:${i*0.05}s">
-      <div class="card-header">
-        <div>
-          <div class="card-name">${c.name}</div>
-          <div class="card-desig">${c.designation}</div>
+  const roleOrder = [
+    ["administration","Administration"],["admin","Admin"],["sho","SHO"],
+    ["hcm","HCM"],["reader","Reader"],["user","User"],["additional","Additional Contacts"]
+  ];
+  const grouped = Object.fromEntries(roleOrder.map(([key]) => [key, []]));
+  contacts.forEach(contact => {
+    const key = contact.role || (contact.source === "additional" ? "additional" : "");
+    if (grouped[key]) grouped[key].push(contact);
+    else grouped.additional.push(contact);
+  });
+  grid.innerHTML = roleOrder.map(([role,label]) => {
+    const items = grouped[role];
+    const cards = items.map((c,i) => `
+      <div class="contact-card" style="animation-delay:${i*0.04}s">
+        <div class="card-header"><div>
+          <div class="card-name">${escapeHtml(c.name || "नाम उपलब्ध नहीं")}</div>
+          <div class="card-desig">${escapeHtml(c.designation || label)}</div>
+        </div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <span class="status-badge ${c.status === "approved" ? "status-approved" : "status-pending"}">${c.status === "approved" ? "✓ Approved" : "⏳ Pending Approval"}</span>
+        </div></div>
+        <div class="card-body"><div class="card-info">
+          <div class="info-row">🏛️ <span>${escapeHtml(c.policeStation || "Police Station उपलब्ध नहीं")}</span></div>
+          <div class="info-row">🏙️ <span>${escapeHtml([c.district,c.state].filter(Boolean).join(", ") || "स्थान उपलब्ध नहीं")}</span></div>
+          <div class="info-row">📱 <span>${escapeHtml(c.mobile || "मोबाइल नंबर उपलब्ध नहीं")}</span></div>
         </div>
-        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
-          <div class="card-batch">#${c.batchNumber || '-'}</div>
-          <span class="status-badge ${c.status === 'approved' ? 'status-approved' : 'status-pending'}">${c.status === 'approved' ? '✓ Approved' : '⏳ Pending Approval'}</span>
-        </div>
+        ${c.mobile ? `<div class="card-actions"><button class="btn-call" onclick="callContact('${escapeHtml(c.mobile)}')">📞 Call</button><button class="btn-sms" onclick="smsContact('${escapeHtml(c.mobile)}')">💬 SMS</button><button class="btn-wa" onclick="whatsappContact('${escapeHtml(c.mobile)}')">WhatsApp</button></div>` : ""}
+        ${c.source === "additional" && currentUser && currentUser.role === "admin" ? `<div style="margin-top:8px;display:flex;gap:6px"><button class="btn-sms" style="flex:1" onclick="editContact('${c._id}','${escapeHtml(c.name)}','${escapeHtml(c.designation)}','${escapeHtml(c.batchNumber || "")}','${escapeHtml(c.mobile)}','${escapeHtml(c.state)}','${escapeHtml(c.district)}','${escapeHtml(c.policeStation)}')">✏️ Edit</button><button class="btn btn-reject" style="flex:1;padding:9px" onclick="deleteContact('${c._id}')">🗑️ Delete</button></div>` : ""}
+      </div>`).join("");
+    return `<section style="grid-column:1/-1;margin:8px 0 2px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <h2 style="font-size:18px;color:var(--navy)">${label} <span class="count">${items.length}</span></h2>
+        ${items.length === 0 ? `<button class="btn btn-accent" onclick="openModalForRole('${role}')">+ Additional Add Contact</button>` : ""}
       </div>
-      <div class="card-body">
-        <div class="card-info">
-          <div class="info-row"><span class="info-icon">🏛️</span> <span>${c.policeStation}</span></div>
-          <div class="info-row"><span class="info-icon">🏙️</span> ${c.district}, ${c.state}</div>
-          <div class="info-row"><span class="info-icon">📱</span> <span>${c.mobile}</span></div>
-          <div class="info-row"><span class="info-icon">👤</span> जोड़ा: <span>${c.addedBy?.fullName || c.addedBy?.username || 'Unknown'} (${roleLabel(c.addedBy?.role)}${c.status === 'approved' ? ' ✓' : ''})</span></div>
-          ${c.status === 'approved' ? `<div class="info-row"><span class="info-icon">✅</span> ${c.approvedBy ? 'मंजूरी: ' + (c.approvedBy.fullName || c.approvedBy.username) : 'स्वतः Approved'}</div>` : ''}
-        </div>
-        <div class="card-actions">
-          <button class="btn-call" onclick="callContact('${c.mobile}')">📞 Call</button>
-          <button class="btn-sms" onclick="smsContact('${c.mobile}')">💬 SMS</button>
-          <button class="btn-wa" onclick="whatsappContact('${c.mobile}')">WhatsApp</button>
-        </div>
-        ${currentUser && currentUser.role === 'admin' ? `
-        <div style="margin-top:8px;display:flex;gap:6px;">
-          <button class="btn-sms" style="flex:1;" onclick="editContact('${c._id}','${c.name}','${c.designation}','${c.batchNumber}','${c.mobile}','${c.state}','${c.district}','${c.policeStation}')">✏️ Edit</button>
-          <button class="btn btn-reject" style="flex:1;padding:9px;" onclick="deleteContact('${c._id}')">🗑️ Delete</button>
-        </div>` : ''}
-      </div>
-    </div>
-  `).join('');
+      ${items.length ? `<div class="contact-grid">${cards}</div>` : `<div class="empty" style="padding:20px;border:1px dashed var(--border);border-radius:10px;background:#fff">इस Role का कोई Account नहीं है। <strong>Additional Add Contact</strong> से अतिरिक्त संपर्क जोड़ सकते हैं।</div>`}
+    </section>`;
+  }).join("");
 }
-
+function escapeHtml(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[ch]);
+}
 // Pending Load (Admin)
 async function loadPending() {
   const res = await fetch("/api/admin/contact-requests");
@@ -489,6 +492,12 @@ async function deleteContact(id) {
 // Modal
 function openModal() {
   document.getElementById("modalOverlay").classList.add("open");
+}
+function openModalForRole(role) {
+  openModal();
+  const labels = { administration:"Administration", admin:"Admin", sho:"SHO", hcm:"HCM", reader:"Reader", user:"User", additional:"Additional Contact" };
+  document.getElementById("modalTitle").textContent = "📝 " + (labels[role] || "Additional") + " – Additional Add Contact";
+  document.getElementById("mDesig").value = labels[role] || "";
 }
 function closeModal() {
   document.getElementById("modalOverlay").classList.remove("open");
