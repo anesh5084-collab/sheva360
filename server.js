@@ -912,11 +912,14 @@ function cleanContactInput(body) {
 
 app.get("/api/contacts", requireAuth, async (req, res, next) => {
   try {
-    const filter = { status: "approved" };
+    const filter = {};
     for (const key of ["state", "district", "policeStation"]) {
       if (req.query[key]) filter[key] = String(req.query[key]).slice(0, 120);
     }
-    const contacts = await Contact.find(filter).sort({ name: 1 }).lean();
+    const contacts = await Contact.find(filter)
+      .populate("addedBy", "username fullName role")
+      .populate("approvedBy", "username fullName role")
+      .sort({ name: 1 }).lean();
     res.json(contacts);
   } catch (error) { next(error); }
 });
@@ -924,10 +927,12 @@ app.get("/api/contacts", requireAuth, async (req, res, next) => {
 app.post("/api/contacts/request", requireAuth, async (req, res, next) => {
   try {
     const data = cleanContactInput(req.body);
-    const isAdmin = req.user.role === "admin";
+    const requiresApproval = req.user.role === "user";
     const contact = await Contact.create({
       ...data,
-      status: isAdmin ? "approved" : "pending",
+      status: requiresApproval ? "pending" : "approved",
+      approvedAt: requiresApproval ? null : new Date(),
+      approvedBy: null,
       addedBy: req.user._id,
       updatedBy: req.user._id
     });
@@ -935,25 +940,30 @@ app.post("/api/contacts/request", requireAuth, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-app.get("/api/admin/contact-requests", requireAuth, requireRole("admin"), async (req, res, next) => {
+app.get("/api/admin/contact-requests", requireAuth, async (req, res, next) => {
   try {
     const pending = await Contact.find({ status: "pending" })
-      .populate("addedBy", "username fullName")
+      .populate("addedBy", "username fullName role")
       .sort({ createdAt: 1 }).lean();
-    res.json(pending.map((item) => ({
-      ...item,
-      addedBy: item.addedBy ? (item.addedBy.fullName || item.addedBy.username) : "Unknown"
-    })));
+    res.json(pending);
   } catch (error) { next(error); }
 });
 
-app.post("/api/admin/contact-approve/:id", requireAuth, requireRole("admin"), async (req, res, next) => {
+app.post("/api/admin/contact-approve/:id", requireAuth, requireRole("hcm", "reader", "sho"), async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, error: "Invalid contact id." });
+    const existing = await Contact.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, error: "Contact not found." });
+    if (existing.status === "approved") return res.status(409).json({ success: false, error: "यह Contact पहले से Approved है।" });
+    const sameStation = existing.state === req.user.state &&
+      existing.district === req.user.district &&
+      existing.policeStation === req.user.policeStation;
+    if (!sameStation) return res.status(403).json({ success: false, error: "आप केवल अपने Police Station के Contact Approve कर सकते हैं।" });
     const contact = await Contact.findByIdAndUpdate(
-      req.params.id, { $set: { status: "approved", updatedBy: req.user._id } }, { new: true, runValidators: true }
+      req.params.id,
+      { $set: { status: "approved", approvedBy: req.user._id, approvedAt: new Date(), updatedBy: req.user._id } },
+      { new: true, runValidators: true }
     );
-    if (!contact) return res.status(404).json({ success: false, error: "Contact not found." });
     res.json({ success: true, contact });
   } catch (error) { next(error); }
 });
@@ -1000,7 +1010,9 @@ app.post("/api/contacts/sync", requireAuth, async (req, res, next) => {
           contact = await Contact.create({
             ...data,
             clientRequestId,
-            status: req.user.role === "admin" ? "approved" : "pending",
+            status: req.user.role === "user" ? "pending" : "approved",
+            approvedAt: req.user.role === "user" ? null : new Date(),
+            approvedBy: null,
             addedBy: req.user._id,
             updatedBy: req.user._id
           });
@@ -1010,7 +1022,10 @@ app.post("/api/contacts/sync", requireAuth, async (req, res, next) => {
         results.push({ queueId: change.queueId, success: false, error: error.message });
       }
     }
-    const contacts = await Contact.find({ status: "approved" }).sort({ name: 1 }).lean();
+    const contacts = await Contact.find({})
+      .populate("addedBy", "username fullName role")
+      .populate("approvedBy", "username fullName role")
+      .sort({ name: 1 }).lean();
     res.json({ success: true, results, contacts, syncedAt: new Date().toISOString() });
   } catch (error) { next(error); }
 });
