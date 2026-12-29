@@ -532,6 +532,83 @@ app.post("/login", loginLimiter, async (req, res, next) => {
   }
 });
 
+// Pending Tracker Google OAuth. Tokens are kept only in the authenticated server session;
+// Pending categories and records will be stored in the user's own Google Spreadsheet.
+const crypto = require("crypto");
+const { google } = require("googleapis");
+function pendingGoogleOAuthClient() {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI;
+  if (!clientId || !clientSecret || !redirectUri) {
+    const error = new Error("Google Sheets connection is not configured yet.");
+    error.status = 503;
+    throw error;
+  }
+  return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+}
+app.get("/api/pending/google/connect", requireAuth, (req, res, next) => {
+  try {
+    const oauth2Client = pendingGoogleOAuthClient();
+    const state = crypto.randomBytes(32).toString("hex");
+    req.session.pendingGoogleOAuthState = state;
+    req.session.save((error) => {
+      if (error) return next(error);
+      const url = oauth2Client.generateAuthUrl({
+        access_type: "offline",
+        prompt: "consent",
+        include_granted_scopes: true,
+        scope: ["https://www.googleapis.com/auth/drive.file"],
+        state
+      });
+      res.redirect(url);
+    });
+  } catch (error) { next(error); }
+});
+app.get("/api/pending/google/callback", requireAuth, async (req, res, next) => {
+  try {
+    const expectedState = req.session.pendingGoogleOAuthState;
+    delete req.session.pendingGoogleOAuthState;
+    if (!expectedState || !req.query.state || req.query.state !== expectedState) {
+      return res.status(400).send("Google authorization state verification failed. Please try again.");
+    }
+    if (req.query.error) return res.status(400).send("Google authorization was not completed. Return to Pending Tracker and try again.");
+    const code = String(req.query.code || "");
+    if (!code || code.length > 4096) return res.status(400).send("Google authorization code is missing.");
+    const oauth2Client = pendingGoogleOAuthClient();
+    const { tokens } = await oauth2Client.getToken(code);
+    if (!tokens.access_token) return res.status(502).send("Google did not provide an access token.");
+    req.session.pendingGoogleTokens = {
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token || req.session.pendingGoogleTokens?.refresh_token || null,
+      expiry_date: tokens.expiry_date || null,
+      scope: tokens.scope || "https://www.googleapis.com/auth/drive.file",
+      token_type: tokens.token_type || "Bearer"
+    };
+    req.session.save((error) => {
+      if (error) return next(error);
+      res.redirect("/pending.html?google=connected");
+    });
+  } catch (error) { next(error); }
+});
+app.get("/api/pending/google/status", requireAuth, (req, res) => {
+  res.json({ connected: Boolean(req.session.pendingGoogleTokens?.access_token), scope: req.session.pendingGoogleTokens?.scope || null });
+});
+app.post("/api/pending/google/disconnect", requireAuth, (req, res, next) => {
+  const tokens = req.session.pendingGoogleTokens;
+  delete req.session.pendingGoogleTokens;
+  req.session.save((error) => {
+    if (error) return next(error);
+    if (tokens?.access_token && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_REDIRECT_URI) {
+      try {
+        const client = pendingGoogleOAuthClient();
+        client.revokeToken(tokens.refresh_token || tokens.access_token).catch(() => {});
+      } catch (_) {}
+    }
+    res.json({ success: true, connected: false });
+  });
+});
+
 // Account deletion: users may delete only their own account; supervisors may delete accounts in their hierarchy.
 app.post("/api/account/delete-self", requireAuth, async (req, res, next) => {
   try {
