@@ -217,6 +217,16 @@ textarea.fc{resize:vertical;}
   .detail-grid{grid-template-columns:1fr;}
   .icon-grid{grid-template-columns:repeat(6,1fr);}
 }
+
+.google-connect-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin:0 0 18px;}
+.google-connect-info{display:flex;align-items:center;gap:12px;min-width:220px;}
+.google-connect-icon{width:38px;height:38px;border-radius:10px;background:rgba(39,174,96,.14);color:#2ecc71;display:flex;align-items:center;justify-content:center;font-size:18px;}
+.google-connect-title{font-size:14px;font-weight:700;color:var(--text);}
+.google-connect-hint{font-size:11px;color:var(--muted);margin-top:3px;}
+.google-connect-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.google-status{font-size:11px;padding:5px 9px;border-radius:20px;background:rgba(255,255,255,.07);color:var(--muted);}
+.google-status.connected{background:rgba(39,174,96,.14);color:#2ecc71;}
+
 </style>
 </head>
 <body>
@@ -255,6 +265,20 @@ textarea.fc{resize:vertical;}
         <i class="fas fa-plus-circle"></i> Nayi Category Banayein
       </button>
     </div>
+
+    <div class="google-connect-card">
+      <div class="google-connect-info">
+        <div class="google-connect-icon"><i class="fab fa-google"></i></div>
+        <div><div class="google-connect-title">Google Sheets Connection</div>
+        <div class="google-connect-hint">Apni Google Sheet connect karein. Sheet select aur data sync ka feature agle चरण में आएगा।</div></div>
+      </div>
+      <div class="google-connect-actions">
+        <span class="google-status" id="googleConnectStatus">Connection check ho raha hai…</span>
+        <button class="btn btn-gold" id="googleConnectBtn" onclick="connectGoogleSheets()"><i class="fab fa-google"></i> Google Connect</button>
+        <button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect</button>
+      </div>
+    </div>
+
     <div class="module-grid" id="moduleGrid"></div>
   </div>
 
@@ -1007,7 +1031,27 @@ document.querySelectorAll('.moverlay').forEach(o=>
 // ══════════════════════════════════════════
 //  INIT
 // ══════════════════════════════════════════
+
+async function refreshGoogleConnectionStatus(){
+  const statusEl=document.getElementById('googleConnectStatus'), connectBtn=document.getElementById('googleConnectBtn'), disconnectBtn=document.getElementById('googleDisconnectBtn');
+  if(!statusEl||!connectBtn||!disconnectBtn)return;
+  try{
+    const response=await fetch('/api/pending/google/status',{credentials:'same-origin'});
+    if(!response.ok)throw new Error('Status unavailable');
+    const data=await response.json();
+    if(data.connected){statusEl.textContent='Google account connected';statusEl.classList.add('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Reconnect Google';disconnectBtn.style.display='inline-flex';}
+    else{statusEl.textContent='Google account not connected';statusEl.classList.remove('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Google Connect';disconnectBtn.style.display='none';}
+  }catch(error){statusEl.textContent='Login karke connection check karein';statusEl.classList.remove('connected');}
+}
+function connectGoogleSheets(){window.location.href='/api/pending/google/connect';}
+async function disconnectGoogleSheets(){
+  if(!confirm('Google account disconnect karna hai?'))return;
+  try{const response=await fetch('/api/pending/google/disconnect',{method:'POST',credentials:'same-origin'});if(!response.ok)throw new Error('Disconnect failed');toast('ok','Google account disconnect ho gaya');refreshGoogleConnectionStatus();}
+  catch(error){toast('err','Disconnect nahi ho paya. Dobara koshish karein.');}
+}
+
 renderHome();
+refreshGoogleConnectionStatus();
 </script>
 </body>
 </html>
