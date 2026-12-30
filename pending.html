@@ -618,11 +618,11 @@ function renderHome(){
           <div style="width:1px;height:30px;background:var(--border)"></div>
           <div>
             <div class="mc-num" style="color:#e74c3c;font-size:18px">${pending}</div>
-            <div class="mc-lbl">Pending</div>
+            <div class="mc-lbl">${statuses[0]||"Status 1"}</div>
           </div>
           <div>
             <div class="mc-num" style="color:var(--accent);font-size:18px">${prog}</div>
-            <div class="mc-lbl">Chal Raha</div>
+            <div class="mc-lbl">${statuses[1]||"Status 2"}</div>
           </div>
         </div>
         ${can?`<div class="mc-acts" onclick="event.stopPropagation()">
@@ -699,6 +699,8 @@ function openCustomReport(onlyId){
   const box=document.getElementById('reportCategoryChoices');
   box.innerHTML=modules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" '+(!onlyId||onlyId===m.id?'checked':'')+'> '+escapeReportHtml(m.name)+'</label>').join('');
   document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
+  const reportStatuses=[...new Set(modules.filter(m=>!onlyId||m.id===onlyId).flatMap(m=>m.statusOptions||['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya']))];
+  document.getElementById('reportStatus').innerHTML='<option value=\"\">Sabhi Status</option>'+reportStatuses.map(st=>'<option value=\"'+escapeReportHtml(st)+'\">'+escapeReportHtml(st)+'</option>').join('');
   document.getElementById('customReportModal').classList.add('show');
 }
 function escapeReportHtml(value){
@@ -959,7 +961,7 @@ function openAddRecord(){
   document.getElementById('recModalTitle').textContent='Nayi Entry — '+m.name;
   document.getElementById('recModuleLabel').innerHTML=`<i class="fas ${m.icon}" style="margin-right:7px;color:${m.color}"></i>${m.name}`;
   buildDynForm(m, {});
-  document.getElementById('fStatus').value='pending';
+  document.getElementById('fStatus').value=(m.statusOptions&&m.statusOptions[0])||'Pending';
   document.getElementById('fNote').value='';
   document.getElementById('recModal').classList.add('show');
 }
