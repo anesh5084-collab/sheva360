@@ -26,7 +26,7 @@ if (process.env.NODE_ENV === "production") {
 app.disable("x-powered-by");
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.urlencoded({ extended: false, limit: "20kb" }));
-app.use(express.json({ limit: "20kb" }));
+app.use(express.json({ limit: "5mb" }));
 
 app.use(
   session({
@@ -748,11 +748,17 @@ app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, ne
     const book = await sheets.spreadsheets.get({ spreadsheetId: fileId, fields: "sheets(properties(sheetId,title))" });
     const props = (book.data.sheets || []).map(x => x.properties);
     if (props.some(x => x.title === PENDING_META_TAB)) return res.status(409).json({ error: "Pending Tracker pehle se initialize hai. Page refresh karein." });
-    const modules = [
+    const submitted = Array.isArray(req.body.modules) ? req.body.modules : [];
+    const modules = submitted.length ? submitted.map(m => ({
+      id: String(m.id || ""), name: String(m.name || "").slice(0,120), desc: String(m.desc || "").slice(0,500),
+      icon: String(m.icon || "").slice(0,100), color: String(m.color || "").slice(0,30),
+      columns: Array.isArray(m.columns) ? m.columns : [], records: []
+    })) : [
       { id: "mod_apradh", name: "Pending Apradh", desc: "Thane ke pending apradhik mamle", icon: "fa-exclamation-triangle", color: "#e74c3c", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] },
       { id: "mod_morg", name: "Pending Morg", desc: "Anishchit mrityu / morg ke pending mamle", icon: "fa-skull-crossbones", color: "#607d8b", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] },
       { id: "mod_gum", name: "Pending Gum Insaan", desc: "Lapata / gumshuda vyaktiyon ke mamle", icon: "fa-user-slash", color: "#3498db", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] }
     ];
+    pendingValidateModules(modules);
     const requests = [{ addSheet: { properties: { title: PENDING_META_TAB, hidden: true } } }];
     for (const m of modules) {
       m.tab = pendingSheetTabName(m.id);
@@ -785,13 +791,20 @@ app.put("/api/pending/google/data", requireAuth, async (req, res, next) => {
     try { oldMeta = JSON.parse(metaRes.data.values?.[0]?.[0] || ""); } catch (_) {}
     if (!oldMeta || oldMeta.version !== 1 || !Array.isArray(oldMeta.modules)) return res.status(409).json({ error: "Metadata invalid hai; data overwrite nahi kiya gaya." });
     const oldById = new Map(oldMeta.modules.map(m => [m.id, m]));
+    const addRequests = [];
     const newMetaModules = modules.map(m => {
       const old = oldById.get(m.id);
-      if (!old || !old.tab || !props.some(p => p.title === old.tab)) throw Object.assign(new Error("Category mapping missing. Refresh and retry; no data was written."), { status: 409 });
-      return { id:m.id, name:m.name, desc:String(m.desc||"").slice(0,500), icon:String(m.icon||"").slice(0,100), color:String(m.color||"").slice(0,30), columns:m.columns, tab:old.tab };
+      let tab = old?.tab;
+      if (tab && !props.some(p => p.title === tab)) throw Object.assign(new Error("Category tab missing: " + m.name + ". No data was written."), { status: 409 });
+      if (!tab) {
+        tab = pendingSheetTabName(m.id);
+        if (props.some(p => p.title === tab)) throw Object.assign(new Error("Tab name conflict for " + m.name + ". Existing tab was left untouched."), { status: 409 });
+        addRequests.push({ addSheet: { properties: { title: tab } } });
+      }
+      return { id:m.id, name:m.name, desc:String(m.desc||"").slice(0,500), icon:String(m.icon||"").slice(0,100), color:String(m.color||"").slice(0,30), columns:m.columns, tab };
     });
-    const existingIds = new Set(newMetaModules.map(m => m.id));
-    if (oldMeta.modules.some(m => !existingIds.has(m.id))) throw Object.assign(new Error("Category delete sync is disabled for safety. Remove category data manually only after backup."), { status: 409 });
+    if (addRequests.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId:fileId, requestBody:{ requests:addRequests } });
+    // Removed categories are detached from metadata only; their tabs and rows are retained as an archive.
     const data = [];
     for (const m of modules) {
       const meta = newMetaModules.find(x => x.id === m.id);
