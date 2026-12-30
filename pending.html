@@ -1128,7 +1128,20 @@ async function loadPendingTrackerData(){
   pendingSyncInitialized=true;
   const button=document.getElementById("pendingInitializeBtn");
   if(button)button.style.display="none";
-  modules=data.modules;
+  modules=(data.modules||[]).map(m=>{
+    if(!m.sourceWorksheet)return m;
+    const sourceStatus=(m.columns||[]).find(c=>c.id!=="status"&&/^(status|स्थिति|sthiti)$/i.test(String(c.name||"").trim()));
+    if(sourceStatus){
+      sourceStatus.type="status";
+      m.records.forEach(record=>{record.status=String(record.data?.[sourceStatus.id]??"").trim();if(record.data)delete record.data[sourceStatus.id];});
+      m.statusOptions=[...new Set(m.records.map(record=>record.status).filter(Boolean))];
+    }else{
+      m.columns=(m.columns||[]).filter(c=>c.id!=="status");
+      m.records.forEach(record=>{delete record.status;});
+      m.statusOptions=[];
+    }
+    return m;
+  });
   nextRecId=1;
   modules.forEach(m=>m.records.forEach(r=>{const n=Number(r.id);if(Number.isFinite(n))nextRecId=Math.max(nextRecId,n+1);}));
   renderHome();
