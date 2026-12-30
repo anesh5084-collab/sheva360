@@ -885,7 +885,7 @@ app.put("/api/pending/google/data", requireAuth, async (req, res, next) => {
         if (props.some(p => p.title === tab)) throw Object.assign(new Error("Tab name conflict for " + m.name + ". Existing tab was left untouched."), { status: 409 });
         addRequests.push({ addSheet: { properties: { title: tab } } });
       }
-      return { id:m.id, name:m.name, desc:String(m.desc||"").slice(0,500), icon:String(m.icon||"").slice(0,100), color:String(m.color||"").slice(0,30), columns:m.columns, tab };
+      return { id:m.id, name:m.name, desc:String(m.desc||"").slice(0,500), icon:String(m.icon||"").slice(0,100), color:String(m.color||"").slice(0,30), columns:m.columns, statusOptions:Array.isArray(m.statusOptions)?m.statusOptions:["Pending","Chal Raha Hai","Solve Ho Gaya","Band Kar Diya"], sourceSpreadsheetId:m.sourceSpreadsheetId||null, sourceWorksheet:m.sourceWorksheet||null, tab };
     });
     if (addRequests.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId:fileId, requestBody:{ requests:addRequests } });
     // Removed categories are detached from metadata only; their tabs and rows are retained as an archive.
