@@ -1121,8 +1121,8 @@ async function importAllPendingWorksheets(){
     const result=await response.json();if(!response.ok)throw new Error(result.error||"Worksheets import nahi hui.");
     const incoming=result.modules||[];
     if(!incoming.length)throw new Error("Import ke liye koi worksheet nahi mili.");
-    const existing=new Set(modules.map(m=>m.sourceWorksheet).filter(Boolean));
-    const fresh=incoming.filter(m=>!existing.has(m.sourceWorksheet));
+    const existing=new Set(modules.map(m=>m.sourceSpreadsheetId+"::"+m.sourceWorksheet).filter(Boolean));
+    const fresh=incoming.filter(m=>!existing.has(m.sourceSpreadsheetId+"::"+m.sourceWorksheet));
     if(!fresh.length){toast("warn","In Worksheets ki Categories pehle se imported hain. Duplicate records nahi banaye gaye.");return;}
     modules.push(...fresh);
     if(!pendingSyncInitialized){
