@@ -591,6 +591,25 @@ app.get("/api/pending/google/callback", requireAuth, async (req, res, next) => {
     });
   } catch (error) { next(error); }
 });
+app.get("/api/pending/google/picker-config", requireAuth, async (req, res, next) => {
+  try {
+    const apiKey = process.env.GOOGLE_PICKER_API_KEY;
+    const appId = process.env.GOOGLE_PROJECT_NUMBER;
+    if (!apiKey || !appId) return res.status(503).json({ error: "Google Picker is not configured." });
+    const saved = req.session.pendingGoogleTokens;
+    if (!saved?.access_token) return res.status(401).json({ error: "Connect your Google account first." });
+    const oauth2Client = pendingGoogleOAuthClient();
+    oauth2Client.setCredentials(saved);
+    const access = await oauth2Client.getAccessToken();
+    if (!access?.token) return res.status(401).json({ error: "Google session expired. Reconnect your Google account." });
+    req.session.pendingGoogleTokens = { ...saved, access_token: access.token, expiry_date: oauth2Client.credentials.expiry_date || saved.expiry_date };
+    req.session.save((error) => {
+      if (error) return next(error);
+      res.set("Cache-Control", "no-store");
+      res.json({ apiKey, appId, accessToken: access.token });
+    });
+  } catch (error) { next(error); }
+});
 app.get("/api/pending/google/status", requireAuth, (req, res) => {
   res.json({ connected: Boolean(req.session.pendingGoogleTokens?.access_token), scope: req.session.pendingGoogleTokens?.scope || null });
 });
