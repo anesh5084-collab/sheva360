@@ -1088,7 +1088,7 @@ async function refreshGoogleConnectionStatus(){
     else{statusEl.textContent="Google account not connected";statusEl.classList.remove("connected");connectBtn.innerHTML='<i class="fab fa-google"></i> Google Connect';disconnectBtn.style.display="none";pickBtn.style.display="none";}
     await loadPendingSheetList();
     if(pendingConnectedSheets.length)await loadPendingTrackerData();
-  }catch(error){statusEl.textContent="Login karke connection check karein";statusEl.classList.remove("connected");}
+  }catch(error){statusEl.textContent="Connection/list error: "+(error.message||"Dobara try karein");statusEl.classList.remove("connected");toast("err",error.message||"Google Sheet list load nahi hui.");}
 }
 async function changePendingSheet(fileId){
   if(!fileId)return;
