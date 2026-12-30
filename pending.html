@@ -643,8 +643,6 @@ function renderModuleTable(){
   const can=role==='admin'||role==='sho'||role==='hcm';
   const statuses=m.statusOptions&&m.statusOptions.length?m.statusOptions:['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya'];
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
-  document.getElementById('ms-total').textContent=m.records.length;
-  ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{const stat=statuses[i]||'';document.getElementById(id).textContent=stat?m.records.filter(r=>r.status===stat).length:0;document.getElementById(id).parentElement.querySelector('.ms-lbl').textContent=stat;});
   fieldFilter.innerHTML='<option value="">Header Chunein</option>'+dataCols.map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
   fieldFilter.value=dataCols.some(c=>c.id===oldField)?oldField:'';
   const selectedCol=dataCols.find(c=>c.id===fieldFilter.value);
@@ -653,6 +651,8 @@ function renderModuleTable(){
   valueFilter.innerHTML='<option value="">Sabhi Values</option>'+values.map(v=>'<option value="'+escapeReportHtml(v)+'">'+escapeReportHtml(v)+'</option>').join('');
   valueFilter.value=values.includes(oldValue)?oldValue:'';
   const recs=m.records.filter(r=>{const v=selectedCol?String(r.data?.[selectedCol.id]??'').trim():'';return (!selectedCol||!valueFilter.value||v===valueFilter.value)&&(!q||Object.values(r.data||{}).join(' ').toLowerCase().includes(q));});
+  document.getElementById('ms-total').textContent=recs.length;
+  ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{const stat=statuses[i]||'';document.getElementById(id).textContent=stat?recs.filter(r=>r.status===stat).length:0;document.getElementById(id).parentElement.querySelector('.ms-lbl').textContent=stat;});
   document.getElementById('modThead').innerHTML='<tr><th>#</th>'+dataCols.map(c=>'<th>'+escapeReportHtml(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th><th>Actions</th></tr>';
   const tbody=document.getElementById('modTbody');
   if(!recs.length){tbody.innerHTML='<tr><td colspan="'+(dataCols.length+4)+'" class="empty-row">Koi record nahi mila.</td></tr>';return;}
