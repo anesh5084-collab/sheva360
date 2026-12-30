@@ -730,6 +730,42 @@ app.get("/api/pending/google/sheet-tabs", requireAuth, async (req, res, next) =>
     res.json({ tabs: (book.data.sheets || []).map(x => ({ title: x.properties.title })) });
   } catch (error) { next(error); }
 });
+app.get("/api/pending/google/import-all", requireAuth, async (req, res, next) => {
+  try {
+    const fileId = String(req.query.fileId || "");
+    const account = await User.findById(req.user._id).select("pendingTrackerSheets");
+    if (!account?.pendingTrackerSheets?.some(item => item.fileId === fileId)) return res.status(403).json({ error: "Spreadsheet aapke Seva360 account mein connected nahi hai." });
+    const sheets = await pendingSheetsClient(req);
+    const book = await sheets.spreadsheets.get({ spreadsheetId:fileId, fields:"sheets(properties(title))" });
+    const tabs = (book.data.sheets || []).map(x => x.properties.title).filter(title => title !== PENDING_META_TAB && !title.startsWith("PT_"));
+    if (tabs.length > 100) return res.status(400).json({ error:"Ek Spreadsheet mein adhiktam 100 Worksheets import kar sakte hain." });
+    const modules = [];
+    for (let index=0; index<tabs.length; index++) {
+      const tab=tabs[index];
+      const result=await sheets.spreadsheets.values.get({ spreadsheetId:fileId, range:"'" + tab.replace(/'/g,"''") + "'!A1:ZZ5001" });
+      const values=result.data.values || [];
+      const rawHeaders=values[0] || [];
+      const headers=rawHeaders.map((value,i)=>({name:String(value || "").trim(),index:i})).filter(x=>x.name);
+      if (!headers.length) continue;
+      if (headers.length > 98) throw Object.assign(new Error("Worksheet " + tab + " mein 98 se adhik headers hain."),{status:400});
+      const safeId="sheet_"+index+"_"+Date.now().toString(36);
+      const columns=headers.map((h,i)=>({id:"src_"+index+"_"+i,name:h.name.slice(0,120),type:"text",required:false,fixed:false}));
+      const statusOptions=["Pending","Chal Raha Hai","Solve Ho Gaya","Band Kar Diya"];
+      const records=[];
+      for (let rowIndex=1; rowIndex<values.length; rowIndex++) {
+        const row=values[rowIndex] || [];
+        const data={}; let hasValue=false;
+        headers.forEach((h,i)=>{const value=String(row[h.index] ?? "");data[columns[i].id]=value;if(value.trim())hasValue=true;});
+        if (!hasValue) continue;
+        records.push({id:"imp_"+index+"_"+rowIndex,status:statusOptions[0],note:"",createdAt:new Date().toISOString(),data});
+      }
+      if (records.length > 5000) throw Object.assign(new Error("Worksheet " + tab + " mein 5000 se adhik records hain."),{status:400});
+      modules.push({id:safeId,name:tab.slice(0,120),desc:"Google Spreadsheet se imported",icon:"fa-table",color:["#3498db","#27ae60","#8e44ad","#e67e22"][index%4],columns:[{id:"sr",name:"Sr. No.",type:"auto",required:false,fixed:true},{id:"status",name:"Status",type:"status",required:true,fixed:true},...columns],records,statusOptions,sourceSpreadsheetId:fileId,sourceWorksheet:tab});
+    }
+    res.set("Cache-Control","no-store");
+    res.json({modules});
+  } catch (error) { next(error); }
+});
 app.get("/api/pending/google/sheet-headers", requireAuth, async (req, res, next) => {
   try {
     const fileId = String(req.query.fileId || ""), tab = String(req.query.tab || "");
@@ -796,7 +832,9 @@ app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, ne
     const modules = submitted.length ? submitted.map(m => ({
       id: String(m.id || ""), name: String(m.name || "").slice(0,120), desc: String(m.desc || "").slice(0,500),
       icon: String(m.icon || "").slice(0,100), color: String(m.color || "").slice(0,30),
-      columns: Array.isArray(m.columns) ? m.columns : [], records: []
+      columns: Array.isArray(m.columns) ? m.columns : [], records: Array.isArray(m.records) ? m.records : [],
+      statusOptions: Array.isArray(m.statusOptions) ? m.statusOptions : ["Pending","Chal Raha Hai","Solve Ho Gaya","Band Kar Diya"],
+      sourceSpreadsheetId: m.sourceSpreadsheetId || null, sourceWorksheet: m.sourceWorksheet || null
     })) : [
       { id: "mod_apradh", name: "Pending Apradh", desc: "Thane ke pending apradhik mamle", icon: "fa-exclamation-triangle", color: "#e74c3c", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] },
       { id: "mod_morg", name: "Pending Morg", desc: "Anishchit mrityu / morg ke pending mamle", icon: "fa-skull-crossbones", color: "#607d8b", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] },
@@ -813,7 +851,9 @@ app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, ne
     const value = JSON.stringify({ version: 1, modules });
     await sheets.spreadsheets.values.update({ spreadsheetId: fileId, range: "'" + PENDING_META_TAB + "'!A1", valueInputOption: "RAW", requestBody: { values: [[value]] } });
     for (const m of modules) {
-      await sheets.spreadsheets.values.update({ spreadsheetId: fileId, range: "'" + m.tab + "'!A1", valueInputOption: "RAW", requestBody: { values: [["recordId","status","note","createdAt"]] } });
+      const rows = [["recordId","status","note","createdAt", ...m.columns.map(c => "data:" + c.id)]];
+      for (const r of m.records || []) rows.push([String(r.id),String(r.status || m.statusOptions?.[0] || "Pending"),String(r.note || ""),String(r.createdAt || ""),...m.columns.map(c => String((r.data || {})[c.id] ?? ""))]);
+      await sheets.spreadsheets.values.update({ spreadsheetId: fileId, range: "'" + m.tab + "'!A1", valueInputOption: "RAW", requestBody: { values: rows } });
     }
     res.json({ success: true });
   } catch (error) { next(error); }
