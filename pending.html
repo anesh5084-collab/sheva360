@@ -269,6 +269,8 @@ textarea.fc{resize:vertical;}
       </button>
     </div>
 
+    <div class="module-grid" id="moduleGrid"></div>
+
     <div class="google-connect-card">
       <div class="google-connect-info">
         <div class="google-connect-icon"><i class="fab fa-google"></i></div>
@@ -281,8 +283,6 @@ textarea.fc{resize:vertical;}
         <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-plus"></i> Add Google Sheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect Google</button><div class="google-picker-result" id="googlePickerResult"></div><button class="btn btn-out" id="pendingInitializeBtn" style="display:none;margin-top:8px" onclick="initializePendingTracker()">Initialize Pending Tracker Sheet</button><div style="width:100%;max-width:520px;margin-top:10px"><label for="pendingSheetSelect" style="display:block;margin-bottom:6px">Connected Google Sheets</label><select id="pendingSheetSelect" class="fc" onchange="changePendingSheet(this.value)"><option value="">No spreadsheet added</option></select><button class="btn btn-out" id="removePendingSheetBtn" style="display:none;margin-top:8px" onclick="removeSelectedPendingSheet()">Remove selected Sheet</button></div>
       </div>
     </div>
-
-    <div class="module-grid" id="moduleGrid"></div>
   </div>
 
   <!-- ══ MODULE DETAIL VIEW ══ -->
