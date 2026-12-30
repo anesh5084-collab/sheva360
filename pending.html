@@ -715,6 +715,7 @@ function quickStatus(rid){
   renderModuleTable();
   const lbl = {pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'};
   toast('ok','Status → '+lbl[r.status]);
+  persistPendingTrackerData();
 }
 
 // ══════════════════════════════════════════
