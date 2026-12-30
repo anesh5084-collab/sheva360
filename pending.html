@@ -872,8 +872,15 @@ async function saveModule(){
 
   }
   closeM('addModModal'); renderHome();
-  try{await persistPendingTrackerData();toast('ok',name+' category Google Sheet me save ho gayi!');}
-  catch(error){toast('err','Category save nahi hui. Internet check karke dobara try karein.');}
+  try{
+    await persistPendingTrackerData();
+    const verifyResponse=await fetch("/api/pending/google/data",{credentials:"same-origin",cache:"no-store"});
+    const verifyData=await verifyResponse.json();
+    if(!verifyResponse.ok)throw new Error(verifyData.error||"Save ke baad data verify nahi hua.");
+    const expectedId=editingModId||modules[modules.length-1]?.id;
+    if(!(verifyData.modules||[]).some(item=>item.id===expectedId))throw new Error("Save request ke baad Google Sheet se category wapas nahi mili. Active spreadsheet/metadata check karna hoga.");
+    toast('ok',name+' category Google Sheet me save aur verify ho gayi!');
+  }catch(error){toast('err','Category save/verify error: '+error.message);}
 }
 
 function deleteModule(mid){
