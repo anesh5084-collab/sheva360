@@ -749,18 +749,19 @@ app.get("/api/pending/google/import-all", requireAuth, async (req, res, next) =>
       if (!headers.length) continue;
       if (headers.length > 98) throw Object.assign(new Error("Worksheet " + tab + " mein 98 se adhik headers hain."),{status:400});
       const safeId="sheet_"+index+"_"+Date.now().toString(36);
-      const columns=headers.map((h,i)=>({id:"src_"+index+"_"+i,name:h.name.slice(0,120),type:"text",required:false,fixed:false}));
-      const statusOptions=["Pending","Chal Raha Hai","Solve Ho Gaya","Band Kar Diya"];
+      const statusHeader=headers.find(h=>/^(status|स्थिति|sthiti)$/i.test(h.name.trim()));
+      const columns=headers.map((h,i)=>({id:"src_"+index+"_"+i,name:h.name.slice(0,120),type:statusHeader&&h.index===statusHeader.index?"status":"text",required:false,fixed:false}));
+      const statusOptions=statusHeader?[...new Set(values.slice(1).map(row=>String((row||[])[statusHeader.index]??"").trim()).filter(Boolean))]:[];
       const records=[];
       for (let rowIndex=1; rowIndex<values.length; rowIndex++) {
         const row=values[rowIndex] || [];
         const data={}; let hasValue=false;
-        headers.forEach((h,i)=>{const value=String(row[h.index] ?? "");data[columns[i].id]=value;if(value.trim())hasValue=true;});
+        headers.forEach((h,i)=>{const value=String(row[h.index] ?? "");if(columns[i].type==="status"){if(value.trim())hasValue=true;}else{data[columns[i].id]=value;if(value.trim())hasValue=true;}});
         if (!hasValue) continue;
-        records.push({id:"imp_"+index+"_"+rowIndex,status:statusOptions[0],note:"",createdAt:new Date().toISOString(),data});
+        records.push({id:"imp_"+index+"_"+rowIndex,...(statusHeader?{status:String(row[statusHeader.index]??"").trim()}:{ }),note:"",createdAt:new Date().toISOString(),data});
       }
       if (records.length > 5000) throw Object.assign(new Error("Worksheet " + tab + " mein 5000 se adhik records hain."),{status:400});
-      modules.push({id:safeId,name:tab.slice(0,120),desc:"Google Spreadsheet se imported",icon:"fa-table",color:["#3498db","#27ae60","#8e44ad","#e67e22"][index%4],columns:[{id:"sr",name:"Sr. No.",type:"auto",required:false,fixed:true},{id:"status",name:"Status",type:"status",required:true,fixed:true},...columns],records,statusOptions,sourceSpreadsheetId:fileId,sourceWorksheet:tab});
+      modules.push({id:safeId,name:tab.slice(0,120),desc:"Google Spreadsheet se imported",icon:"fa-table",color:["#3498db","#27ae60","#8e44ad","#e67e22"][index%4],columns:[{id:"sr",name:"Sr. No.",type:"auto",required:false,fixed:true},...columns],records,statusOptions,sourceSpreadsheetId:fileId,sourceWorksheet:tab});
     }
     res.set("Cache-Control","no-store");
     res.json({modules});
