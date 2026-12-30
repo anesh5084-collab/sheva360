@@ -675,6 +675,139 @@ app.delete("/api/pending/google/sheets/:fileId", requireAuth, async (req, res, n
     res.json({ success: true, sheets: account.pendingTrackerSheets, selectedSheetId: account.pendingTrackerSelectedSheetId });
   } catch (error) { next(error); }
 });
+
+// Pending Tracker spreadsheet data API. Records/categories are stored only in Google Sheets.
+const PENDING_META_TAB = "__SEVA360_PENDING_META__";
+const pendingEditRoles = ["administration", "admin", "sho", "hcm"];
+function pendingSheetTabName(id) {
+  return "PT_" + String(id).replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 80);
+}
+async function pendingSheetsClient(req) {
+  const saved = req.session.pendingGoogleTokens;
+  if (!saved?.access_token) { const e = new Error("Connect your Google account first."); e.status = 401; throw e; }
+  const oauth = pendingGoogleOAuthClient();
+  oauth.setCredentials(saved);
+  const access = await oauth.getAccessToken();
+  if (!access?.token) { const e = new Error("Google session expired. Reconnect Google."); e.status = 401; throw e; }
+  req.session.pendingGoogleTokens = { ...saved, access_token: access.token, expiry_date: oauth.credentials.expiry_date || saved.expiry_date };
+  return google.sheets({ version: "v4", auth: oauth });
+}
+async function pendingSelectedSheet(req) {
+  const account = await User.findById(req.user._id).select("pendingTrackerSheets pendingTrackerSelectedSheetId");
+  const fileId = account?.pendingTrackerSelectedSheetId;
+  const item = account?.pendingTrackerSheets?.find(x => x.fileId === fileId);
+  if (!item) { const e = new Error("Pehle Google Spreadsheet select karein."); e.status = 400; throw e; }
+  return { account, item, fileId };
+}
+function pendingValidateModules(modules) {
+  if (!Array.isArray(modules) || modules.length > 100) throw Object.assign(new Error("Invalid category data."), { status: 400 });
+  for (const m of modules) {
+    if (!m || typeof m.id !== "string" || typeof m.name !== "string" || !Array.isArray(m.columns) || !Array.isArray(m.records) || m.columns.length > 100 || m.records.length > 5000) {
+      throw Object.assign(new Error("Invalid category or record data."), { status: 400 });
+    }
+    if (m.name.length > 120 || m.id.length > 100) throw Object.assign(new Error("Category field too long."), { status: 400 });
+  }
+}
+app.get("/api/pending/google/data", requireAuth, async (req, res, next) => {
+  try {
+    const { fileId } = await pendingSelectedSheet(req);
+    const sheets = await pendingSheetsClient(req);
+    const book = await sheets.spreadsheets.get({ spreadsheetId: fileId, fields: "sheets(properties(sheetId,title))" });
+    const props = (book.data.sheets || []).map(x => x.properties);
+    const metaProp = props.find(x => x.title === PENDING_META_TAB);
+    res.set("Cache-Control", "no-store");
+    if (!metaProp) return res.json({ initialized: false, existingTabs: props.map(x => x.title) });
+    const metaRes = await sheets.spreadsheets.values.get({ spreadsheetId: fileId, range: "'" + PENDING_META_TAB + "'!A1" });
+    let meta;
+    try { meta = JSON.parse(metaRes.data.values?.[0]?.[0] || ""); } catch (_) { throw Object.assign(new Error("Pending Tracker metadata is unreadable. Sheet was not changed."), { status: 409 }); }
+    if (!meta || meta.version !== 1 || !Array.isArray(meta.modules)) throw Object.assign(new Error("Pending Tracker metadata format is unsupported."), { status: 409 });
+    const modules = [];
+    for (const item of meta.modules) {
+      const tab = props.find(x => x.title === item.tab);
+      if (!tab) throw Object.assign(new Error("Category tab missing: " + item.name), { status: 409 });
+      const result = await sheets.spreadsheets.values.get({ spreadsheetId: fileId, range: "'" + item.tab.replace(/'/g, "''") + "'!A1:ZZ5001" });
+      const rows = result.data.values || [];
+      const records = [];
+      for (const row of rows.slice(1)) {
+        if (!row[0]) continue;
+        const data = {};
+        (item.columns || []).forEach((col, i) => { data[col.id] = row[i + 4] ?? ""; });
+        records.push({ id: row[0], status: row[1] || "pending", note: row[2] || "", createdAt: row[3] || "", data });
+      }
+      modules.push({ ...item, records });
+    }
+    res.json({ initialized: true, modules });
+  } catch (error) { next(error); }
+});
+app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, next) => {
+  try {
+    if (!pendingEditRoles.includes(req.user.role)) return res.status(403).json({ error: "Aapke account ko Pending Tracker setup karne ki permission nahi hai." });
+    const { fileId, item } = await pendingSelectedSheet(req);
+    if (!item.canEdit) return res.status(403).json({ error: "Google Sheet par aapko Editor permission nahi hai." });
+    const sheets = await pendingSheetsClient(req);
+    const book = await sheets.spreadsheets.get({ spreadsheetId: fileId, fields: "sheets(properties(sheetId,title))" });
+    const props = (book.data.sheets || []).map(x => x.properties);
+    if (props.some(x => x.title === PENDING_META_TAB)) return res.status(409).json({ error: "Pending Tracker pehle se initialize hai. Page refresh karein." });
+    const modules = [
+      { id: "mod_apradh", name: "Pending Apradh", desc: "Thane ke pending apradhik mamle", icon: "fa-exclamation-triangle", color: "#e74c3c", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] },
+      { id: "mod_morg", name: "Pending Morg", desc: "Anishchit mrityu / morg ke pending mamle", icon: "fa-skull-crossbones", color: "#607d8b", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] },
+      { id: "mod_gum", name: "Pending Gum Insaan", desc: "Lapata / gumshuda vyaktiyon ke mamle", icon: "fa-user-slash", color: "#3498db", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] }
+    ];
+    const requests = [{ addSheet: { properties: { title: PENDING_META_TAB, hidden: true } } }];
+    for (const m of modules) {
+      m.tab = pendingSheetTabName(m.id);
+      if (props.some(x => x.title === m.tab)) return res.status(409).json({ error: "Sheet tab " + m.tab + " pehle se maujood hai. Existing data safe hai; doosri spreadsheet select karein." });
+      requests.push({ addSheet: { properties: { title: m.tab } } });
+    }
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId: fileId, requestBody: { requests } });
+    const value = JSON.stringify({ version: 1, modules });
+    await sheets.spreadsheets.values.update({ spreadsheetId: fileId, range: "'" + PENDING_META_TAB + "'!A1", valueInputOption: "RAW", requestBody: { values: [[value]] } });
+    for (const m of modules) {
+      await sheets.spreadsheets.values.update({ spreadsheetId: fileId, range: "'" + m.tab + "'!A1", valueInputOption: "RAW", requestBody: { values: [["recordId","status","note","createdAt"]] } });
+    }
+    res.json({ success: true });
+  } catch (error) { next(error); }
+});
+app.put("/api/pending/google/data", requireAuth, async (req, res, next) => {
+  try {
+    if (!pendingEditRoles.includes(req.user.role)) return res.status(403).json({ error: "Aapke account ko edit permission nahi hai." });
+    const { fileId, item } = await pendingSelectedSheet(req);
+    if (!item.canEdit) return res.status(403).json({ error: "Google Sheet par aapko Editor permission nahi hai." });
+    const modules = req.body.modules;
+    pendingValidateModules(modules);
+    const sheets = await pendingSheetsClient(req);
+    const book = await sheets.spreadsheets.get({ spreadsheetId: fileId, fields: "sheets(properties(sheetId,title))" });
+    const props = (book.data.sheets || []).map(x => x.properties);
+    const metaProp = props.find(x => x.title === PENDING_META_TAB);
+    if (!metaProp) return res.status(409).json({ error: "Sheet initialize nahi hai. Pehle Initialize karein." });
+    const metaRes = await sheets.spreadsheets.values.get({ spreadsheetId: fileId, range: "'" + PENDING_META_TAB + "'!A1" });
+    let oldMeta;
+    try { oldMeta = JSON.parse(metaRes.data.values?.[0]?.[0] || ""); } catch (_) {}
+    if (!oldMeta || oldMeta.version !== 1 || !Array.isArray(oldMeta.modules)) return res.status(409).json({ error: "Metadata invalid hai; data overwrite nahi kiya gaya." });
+    const oldById = new Map(oldMeta.modules.map(m => [m.id, m]));
+    const newMetaModules = modules.map(m => {
+      const old = oldById.get(m.id);
+      if (!old || !old.tab || !props.some(p => p.title === old.tab)) throw Object.assign(new Error("Category mapping missing. Refresh and retry; no data was written."), { status: 409 });
+      return { id:m.id, name:m.name, desc:String(m.desc||"").slice(0,500), icon:String(m.icon||"").slice(0,100), color:String(m.color||"").slice(0,30), columns:m.columns, tab:old.tab };
+    });
+    const existingIds = new Set(newMetaModules.map(m => m.id));
+    if (oldMeta.modules.some(m => !existingIds.has(m.id))) throw Object.assign(new Error("Category delete sync is disabled for safety. Remove category data manually only after backup."), { status: 409 });
+    const data = [];
+    for (const m of modules) {
+      const meta = newMetaModules.find(x => x.id === m.id);
+      const header = ["recordId","status","note","createdAt", ...m.columns.map(c => "data:" + c.id)];
+      const rows = [header];
+      for (const r of m.records) rows.push([String(r.id), String(r.status||"pending"), String(r.note||""), String(r.createdAt||""), ...m.columns.map(c => String((r.data||{})[c.id] ?? ""))]);
+      const range = "'" + meta.tab.replace(/'/g, "''") + "'!A1";
+      data.push({ range, values: rows });
+    }
+    for (const entry of data) await sheets.spreadsheets.values.clear({ spreadsheetId:fileId, range:entry.range.replace("A1","A1:ZZ5001") });
+    await sheets.spreadsheets.values.batchUpdate({ spreadsheetId:fileId, valueInputOption:"RAW", requestBody:{ data } });
+    await sheets.spreadsheets.values.update({ spreadsheetId:fileId, range:"'" + PENDING_META_TAB + "'!A1", valueInputOption:"RAW", requestBody:{ values:[[JSON.stringify({version:1,modules:newMetaModules})]] } });
+    res.json({ success:true, savedAt:new Date().toISOString() });
+  } catch (error) { next(error); }
+});
+
 app.get("/api/pending/google/status", requireAuth, (req, res) => {
   res.json({ connected: Boolean(req.session.pendingGoogleTokens?.access_token), scope: req.session.pendingGoogleTokens?.scope || null });
 });
