@@ -593,18 +593,17 @@ function renderHome(){
   const can=role==='admin'||role==='sho'||role==='hcm';
   grid.innerHTML=modules.map(m=>{
     const total=m.records.length;
-    const statuses=m.statusOptions&&m.statusOptions.length?m.statusOptions:['pending','progress','solved','closed'];
-    const first=m.records.filter(r=>r.status===statuses[0]).length;
-    const second=m.records.filter(r=>r.status===statuses[1]).length;
+    const hasStatus=m.columns.some(c=>c.type==='status');
+    const statuses=m.statusOptions||[];
+    const first=hasStatus?m.records.filter(r=>r.status===statuses[0]).length:0;
+    const second=hasStatus?m.records.filter(r=>r.status===statuses[1]).length:0;
     return `<div class="module-card" onclick="openModule('${m.id}')">
       <div class="mc-top" style="background:${m.color}"></div>
       <div class="mc-body"><div class="mc-icon" style="background:${m.color}22;color:${m.color}"><i class="fas ${m.icon}"></i></div>
         <div class="mc-name">${escapeReportHtml(m.name)}</div><div class="mc-desc">${escapeReportHtml(m.desc||'Click karein records dekhne ke liye')}</div></div>
       <div class="mc-footer"><div class="mc-count">
         <div><div class="mc-num" style="color:${m.color}">${total}</div><div class="mc-lbl">Kul</div></div>
-        <div style="width:1px;height:30px;background:var(--border)"></div>
-        <div><div class="mc-num" style="color:#e74c3c;font-size:18px">${first}</div><div class="mc-lbl">${escapeReportHtml(statuses[0]||'Status 1')}</div></div>
-        <div><div class="mc-num" style="color:var(--accent);font-size:18px">${second}</div><div class="mc-lbl">${escapeReportHtml(statuses[1]||'Status 2')}</div></div>
+        ${hasStatus?`<div style="width:1px;height:30px;background:var(--border)"></div><div><div class="mc-num" style="color:#e74c3c;font-size:18px">${first}</div><div class="mc-lbl">${escapeReportHtml(statuses[0]||'Status 1')}</div></div><div><div class="mc-num" style="color:var(--accent);font-size:18px">${second}</div><div class="mc-lbl">${escapeReportHtml(statuses[1]||'Status 2')}</div></div>`:''}
       </div>
       ${can?`<div class="mc-acts" onclick="event.stopPropagation()"><button class="mc-act mc-act-edit" title="Edit Module" onclick="openEditModule('${m.id}')"><i class="fas fa-pen"></i></button><button class="mc-act mc-act-col" title="Columns" onclick="openModule('${m.id}');setTimeout(()=>openColManager(),50)"><i class="fas fa-columns"></i></button><button class="mc-act mc-act-del" title="Delete" onclick="deleteModule('${m.id}')"><i class="fas fa-trash"></i></button></div>`:''}
       </div></div>`;
@@ -640,8 +639,9 @@ function openModule(mid){
   renderModuleTable();
 }
 
+function moduleHasStatus(m){return !!(m&&m.columns&&m.columns.some(c=>c.type==='status'));}
 function getModuleFilterColumns(m){
-  return [{id:'__status__',name:'Status'},...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
+  return [...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
 }
 function onModuleFieldChange(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
@@ -667,7 +667,9 @@ function renderModuleTable(){
     valueFilter.disabled=true;
   }
   const selectedValue=valueFilter.value;
-  const statuses=m.statusOptions&&m.statusOptions.length?m.statusOptions:['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya'];
+  const hasStatus=moduleHasStatus(m);
+  const statuses=m.statusOptions||[];
+  ['ms-pending','ms-progress','ms-solved'].forEach(id=>{document.getElementById(id).parentElement.style.display=hasStatus?'':'none';});
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
   const recs=m.records.filter(r=>{
     const fieldValue=selectedCol?String(selectedCol.id==='__status__'?(r.status??''):(r.data?.[selectedCol.id]??'')).trim():'';
@@ -679,12 +681,12 @@ function renderModuleTable(){
   ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{
     const stat=statuses[i]||'';
     document.getElementById(id).textContent=stat?recs.filter(r=>String(r.status||'').trim().toLowerCase()===String(stat).trim().toLowerCase()).length:0;
-    document.getElementById(id).parentElement.querySelector('.ms-lbl').textContent=stat||['Status 1','Status 2','Status 3'][i];
+    document.getElementById(id).parentElement.querySelector('.ms-lbl').textContent=stat||'';
   });
-  document.getElementById('modThead').innerHTML='<tr><th>#</th>'+dataCols.map(c=>'<th>'+escapeReportHtml(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th><th>Actions</th></tr>';
+  document.getElementById('modThead').innerHTML='<tr><th>#</th>'+dataCols.map(c=>'<th>'+escapeReportHtml(c.name)+'</th>').join('')+(hasStatus?'<th>Status</th>':'')+'<th>Note</th><th>Actions</th></tr>';
   const tbody=document.getElementById('modTbody');
-  if(!recs.length){tbody.innerHTML='<tr><td colspan="'+(dataCols.length+4)+'" class="empty-row">Koi record nahi mila.</td></tr>';return;}
-  tbody.innerHTML=recs.map((r,i)=>'<tr><td style="color:var(--muted);font-size:12px">'+(i+1)+'</td>'+dataCols.map(c=>'<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+escapeReportHtml(r.data?.[c.id]??'')+'">'+escapeReportHtml(r.data?.[c.id]||'—')+'</td>').join('')+'<td><span class="sbadge '+statusClass(m,r.status)+'" '+(role==='admin'||role==='sho'||role==='hcm'?'style="cursor:pointer" onclick="quickStatus('+JSON.stringify(r.id)+')"':'')+'>'+escapeReportHtml(r.status||statuses[0])+'</span></td><td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)">'+escapeReportHtml(r.note||'—')+'</td><td><div class="row-acts"><button class="ra ra-view" onclick="viewRecord('+JSON.stringify(r.id)+')" title="Dekhein"><i class="fas fa-eye"></i></button>'+(role==='admin'||role==='sho'||role==='hcm'?'<button class="ra ra-edit" onclick="editRecord('+JSON.stringify(r.id)+')" title="Edit"><i class="fas fa-pen"></i></button><button class="ra ra-del" onclick="delRecord('+JSON.stringify(r.id)+')" title="Delete"><i class="fas fa-trash"></i></button>':'')+'</div></td></tr>').join('');
+  if(!recs.length){tbody.innerHTML='<tr><td colspan="'+(dataCols.length+(hasStatus?4:3))+'" class="empty-row">Koi record nahi mila.</td></tr>';return;}
+  tbody.innerHTML=recs.map((r,i)=>'<tr><td style="color:var(--muted);font-size:12px">'+(i+1)+'</td>'+dataCols.map(c=>'<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+escapeReportHtml(r.data?.[c.id]??'')+'">'+escapeReportHtml(r.data?.[c.id]||'—')+'</td>').join('')+(hasStatus?'<td><span class="sbadge '+statusClass(m,r.status)+'" '+(role==='admin'||role==='sho'||role==='hcm'?'style="cursor:pointer" onclick="quickStatus('+JSON.stringify(r.id)+')"':'')+'>'+escapeReportHtml(r.status||'—')+'</span></td>':'')+'<td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)">'+escapeReportHtml(r.note||'—')+'</td><td><div class="row-acts"><button class="ra ra-view" onclick="viewRecord('+JSON.stringify(r.id)+')" title="Dekhein"><i class="fas fa-eye"></i></button>'+(role==='admin'||role==='sho'||role==='hcm'?'<button class="ra ra-edit" onclick="editRecord('+JSON.stringify(r.id)+')" title="Edit"><i class="fas fa-pen"></i></button><button class="ra ra-del" onclick="delRecord('+JSON.stringify(r.id)+')" title="Delete"><i class="fas fa-trash"></i></button>':'')+'</div></td></tr>').join('');
 }
 function quickStatus(rid){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
