@@ -367,6 +367,15 @@ textarea.fc{resize:vertical;}
       <input type="text" class="fc" id="amDesc" placeholder="Thodi si jaankari…"/>
     </div>
     <div class="fg">
+      <label class="fl">Google Spreadsheet (optional)</label>
+      <select class="fc" id="amSpreadsheet" onchange="loadCategorySpreadsheetTabs()"><option value="">Spreadsheet select karein</option></select>
+    </div>
+    <div class="fg">
+      <label class="fl">Worksheet / Tab</label>
+      <select class="fc" id="amWorksheet" onchange="previewCategoryHeaders()"><option value="">Pehle Spreadsheet select karein</option></select>
+      <div id="amHeaderPreview" style="font-size:12px;color:var(--muted);margin-top:7px"></div>
+    </div>
+    <div class="fg">
       <label class="fl">Icon Chunein</label>
       <div class="icon-grid" id="iconGrid"></div>
     </div>
@@ -785,12 +794,37 @@ function downloadWordReport(){
   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   toast('ok','Word report download ho gayi.');
 }
+let categoryImportedColumns=null;
+let categoryHeaderCache={};
+function fillCategorySpreadsheetOptions(){
+  const select=document.getElementById('amSpreadsheet');if(!select)return;
+  select.innerHTML='<option value="">Spreadsheet select karein</option>';
+  pendingConnectedSheets.forEach(item=>select.add(new Option(item.name||'Google Sheet',item.fileId)));
+}
+async function loadCategorySpreadsheetTabs(){
+  const fileId=document.getElementById('amSpreadsheet').value,tabSelect=document.getElementById('amWorksheet'),preview=document.getElementById('amHeaderPreview');
+  tabSelect.innerHTML='<option value="">Worksheet load ho rahi hai...</option>';preview.textContent='';
+  if(!fileId){tabSelect.innerHTML='<option value="">Pehle Spreadsheet select karein</option>';return;}
+  try{const response=await fetch('/api/pending/google/sheet-tabs?fileId='+encodeURIComponent(fileId),{credentials:'same-origin',cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Worksheet list load nahi hui.');tabSelect.innerHTML='<option value="">Worksheet select karein</option>';data.tabs.forEach(tab=>tabSelect.add(new Option(tab.title,tab.title)));if(!data.tabs.length)preview.textContent='Koi worksheet nahi mili.';}
+  catch(error){tabSelect.innerHTML='<option value="">Worksheet load nahi hui</option>';preview.textContent=error.message;toast('err',error.message);}
+}
+async function previewCategoryHeaders(){
+  const fileId=document.getElementById('amSpreadsheet').value,tab=document.getElementById('amWorksheet').value,preview=document.getElementById('amHeaderPreview');
+  if(!fileId||!tab){preview.textContent='';return;}
+  const key=fileId+'::'+tab;
+  try{let headers=categoryHeaderCache[key];if(!headers){const response=await fetch('/api/pending/google/sheet-headers?fileId='+encodeURIComponent(fileId)+'&tab='+encodeURIComponent(tab),{credentials:'same-origin',cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Headers load nahi hue.');headers=data.headers||[];categoryHeaderCache[key]=headers;}
+    if(!headers.length)throw new Error('Pehli row mein headers nahi mile.');
+    categoryImportedColumns=headers.map((name,index)=>({id:'sheetcol_'+index+'_'+Date.now(),name:String(name),type:'text',required:false}));
+    preview.textContent='Headers mil gaye: '+headers.join(' | ')+' (total '+headers.length+')';
+  }catch(error){categoryImportedColumns=null;preview.textContent=error.message;toast('err',error.message);}
+}
 function openAddModule(){
   editingModId = null;
   document.getElementById('amName').value='';
   document.getElementById('amDesc').value='';
   selectedIcon  = ICONS[0];
   selectedColor = COLORS[0];
+  categoryImportedColumns=null;categoryHeaderCache={};fillCategorySpreadsheetOptions();document.getElementById('amWorksheet').innerHTML='<option value="">Pehle Spreadsheet select karein</option>';document.getElementById('amHeaderPreview').textContent='';
   document.getElementById('amTitle').textContent='Nayi Category Banayein';
   buildIconGrid(); buildColorGrid();
   document.getElementById('addModModal').classList.add('show');
@@ -851,7 +885,7 @@ function saveModule(){
       id:'mod_'+Date.now(), name,
       desc:document.getElementById('amDesc').value.trim(),
       icon:selectedIcon, color:selectedColor,
-      columns:[...DEFAULT_COLUMNS], records:[]
+      columns:categoryImportedColumns?.length?categoryImportedColumns:[...DEFAULT_COLUMNS], records:[]
     };
     modules.push(newM);
     toast('ok',name+' category bana di gayi!');
