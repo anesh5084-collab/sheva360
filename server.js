@@ -610,6 +610,71 @@ app.get("/api/pending/google/picker-config", requireAuth, async (req, res, next)
     });
   } catch (error) { next(error); }
 });
+// Multiple Google Sheets per Seva360 account. Only spreadsheet metadata is stored in MongoDB.
+async function pendingGoogleDrive(req) {
+  const saved = req.session.pendingGoogleTokens;
+  if (!saved?.access_token) { const error = new Error("Connect your Google account first."); error.status = 401; throw error; }
+  const oauth2Client = pendingGoogleOAuthClient();
+  oauth2Client.setCredentials(saved);
+  const access = await oauth2Client.getAccessToken();
+  if (!access?.token) { const error = new Error("Google session expired. Reconnect your Google account."); error.status = 401; throw error; }
+  req.session.pendingGoogleTokens = { ...saved, access_token: access.token, expiry_date: oauth2Client.credentials.expiry_date || saved.expiry_date };
+  return google.drive({ version: "v3", auth: oauth2Client });
+}
+app.get("/api/pending/google/sheets", requireAuth, async (req, res, next) => {
+  try {
+    const account = await User.findById(req.user._id).select("pendingTrackerSheets pendingTrackerSelectedSheetId");
+    res.set("Cache-Control", "no-store");
+    res.json({ sheets: account?.pendingTrackerSheets || [], selectedSheetId: account?.pendingTrackerSelectedSheetId || null });
+  } catch (error) { next(error); }
+});
+app.post("/api/pending/google/sheets", requireAuth, async (req, res, next) => {
+  try {
+    const fileId = String(req.body.fileId || "").trim();
+    const suppliedName = String(req.body.name || "").trim().slice(0, 200);
+    if (!/^[a-zA-Z0-9_-]{10,200}$/.test(fileId)) return res.status(400).json({ error: "Invalid Google Spreadsheet ID." });
+    const drive = await pendingGoogleDrive(req);
+    const result = await drive.files.get({ fileId, fields: "id,name,mimeType,capabilities(canEdit)", supportsAllDrives: true });
+    const file = result.data;
+    if (file.mimeType !== "application/vnd.google-apps.spreadsheet") return res.status(400).json({ error: "Selected file is not a Google Spreadsheet." });
+    const account = await User.findById(req.user._id);
+    if (!account) return res.status(401).json({ error: "Account not found." });
+    const sheets = Array.isArray(account.pendingTrackerSheets) ? account.pendingTrackerSheets : [];
+    const existing = sheets.find(item => item.fileId === fileId);
+    if (!existing && sheets.length >= 20) return res.status(400).json({ error: "You can connect up to 20 spreadsheets." });
+    if (existing) { existing.name = file.name || suppliedName || existing.name; existing.canEdit = Boolean(file.capabilities?.canEdit); }
+    else sheets.push({ fileId, name: file.name || suppliedName || "Google Spreadsheet", canEdit: Boolean(file.capabilities?.canEdit), addedAt: new Date() });
+    account.pendingTrackerSheets = sheets;
+    account.pendingTrackerSelectedSheetId = fileId;
+    await account.save();
+    res.json({ success: true, sheets: account.pendingTrackerSheets, selectedSheetId: fileId });
+  } catch (error) {
+    if (error.code === 404 || error.code === 403) return res.status(403).json({ error: "This Google account cannot access the selected spreadsheet. Check sharing permissions and reconnect." });
+    next(error);
+  }
+});
+app.put("/api/pending/google/sheets/selected", requireAuth, async (req, res, next) => {
+  try {
+    const fileId = String(req.body.fileId || "").trim();
+    const account = await User.findById(req.user._id);
+    const sheet = account?.pendingTrackerSheets?.find(item => item.fileId === fileId);
+    if (!sheet) return res.status(404).json({ error: "Spreadsheet is not connected to this Seva360 account." });
+    account.pendingTrackerSelectedSheetId = fileId;
+    await account.save();
+    res.json({ success: true, selectedSheetId: fileId });
+  } catch (error) { next(error); }
+});
+app.delete("/api/pending/google/sheets/:fileId", requireAuth, async (req, res, next) => {
+  try {
+    const fileId = String(req.params.fileId || "");
+    const account = await User.findById(req.user._id);
+    if (!account) return res.status(404).json({ error: "Account not found." });
+    account.pendingTrackerSheets = (account.pendingTrackerSheets || []).filter(item => item.fileId !== fileId);
+    if (account.pendingTrackerSelectedSheetId === fileId) account.pendingTrackerSelectedSheetId = account.pendingTrackerSheets[0]?.fileId || null;
+    await account.save();
+    res.json({ success: true, sheets: account.pendingTrackerSheets, selectedSheetId: account.pendingTrackerSelectedSheetId });
+  } catch (error) { next(error); }
+});
 app.get("/api/pending/google/status", requireAuth, (req, res) => {
   res.json({ connected: Boolean(req.session.pendingGoogleTokens?.access_token), scope: req.session.pendingGoogleTokens?.scope || null });
 });
