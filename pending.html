@@ -278,7 +278,7 @@ textarea.fc{resize:vertical;}
       <div class="google-connect-actions">
         <span class="google-status" id="googleConnectStatus">Connection check ho raha hai…</span>
         <button class="btn btn-gold" id="googleConnectBtn" onclick="connectGoogleSheets()"><i class="fab fa-google"></i> Google Connect</button>
-        <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-file-excel"></i> Select Spreadsheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect</button><div class="google-picker-result" id="googlePickerResult"></div>
+        <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-plus"></i> Add Google Sheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect Google</button><div class="google-picker-result" id="googlePickerResult"></div><div style="width:100%;max-width:520px;margin-top:10px"><label for="pendingSheetSelect" style="display:block;margin-bottom:6px">Connected Google Sheets</label><select id="pendingSheetSelect" class="fc" onchange="changePendingSheet(this.value)"><option value="">No spreadsheet added</option></select><button class="btn btn-out" id="removePendingSheetBtn" style="display:none;margin-top:8px" onclick="removeSelectedPendingSheet()">Remove selected Sheet</button></div>
       </div>
     </div>
 
@@ -1035,18 +1035,43 @@ document.querySelectorAll('.moverlay').forEach(o=>
 //  INIT
 // ══════════════════════════════════════════
 
+let pendingConnectedSheets=[];
+async function loadPendingSheetList(){
+  const select=document.getElementById("pendingSheetSelect");
+  if(!select)return;
+  const response=await fetch("/api/pending/google/sheets",{credentials:"same-origin",cache:"no-store"});
+  if(!response.ok)throw new Error("Connected sheets list load nahi hui.");
+  const data=await response.json();
+  pendingConnectedSheets=data.sheets||[];
+  select.innerHTML="";
+  if(!pendingConnectedSheets.length){select.add(new Option("No spreadsheet added",""));document.getElementById("removePendingSheetBtn").style.display="none";return;}
+  pendingConnectedSheets.forEach(sheet=>select.add(new Option((sheet.name||"Google Sheet")+(sheet.canEdit?"":" (View only)"),sheet.fileId)));
+  select.value=data.selectedSheetId||pendingConnectedSheets[0].fileId;
+  document.getElementById("removePendingSheetBtn").style.display="inline-flex";
+}
 async function refreshGoogleConnectionStatus(){
-  const statusEl=document.getElementById('googleConnectStatus'), connectBtn=document.getElementById('googleConnectBtn'), disconnectBtn=document.getElementById('googleDisconnectBtn'), pickBtn=document.getElementById('googlePickBtn');
+  const statusEl=document.getElementById("googleConnectStatus"), connectBtn=document.getElementById("googleConnectBtn"), disconnectBtn=document.getElementById("googleDisconnectBtn"), pickBtn=document.getElementById("googlePickBtn");
   if(!statusEl||!connectBtn||!disconnectBtn||!pickBtn)return;
   try{
-    const response=await fetch('/api/pending/google/status',{credentials:'same-origin'});
-    if(!response.ok)throw new Error('Status unavailable');
+    const response=await fetch("/api/pending/google/status",{credentials:"same-origin"});
+    if(!response.ok)throw new Error("Status unavailable");
     const data=await response.json();
-    if(data.connected){statusEl.textContent='Google account connected';statusEl.classList.add('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Reconnect Google';disconnectBtn.style.display='inline-flex';pickBtn.style.display='inline-flex';}
-    else{statusEl.textContent='Google account not connected';statusEl.classList.remove('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Google Connect';disconnectBtn.style.display='none';pickBtn.style.display='none';}
-  }catch(error){statusEl.textContent='Login karke connection check karein';statusEl.classList.remove('connected');}
+    if(data.connected){statusEl.textContent="Google account connected";statusEl.classList.add("connected");connectBtn.innerHTML='<i class="fab fa-google"></i> Reconnect Google';disconnectBtn.style.display="inline-flex";pickBtn.style.display="inline-flex";}
+    else{statusEl.textContent="Google account not connected";statusEl.classList.remove("connected");connectBtn.innerHTML='<i class="fab fa-google"></i> Google Connect';disconnectBtn.style.display="none";pickBtn.style.display="none";}
+    await loadPendingSheetList();
+  }catch(error){statusEl.textContent="Login karke connection check karein";statusEl.classList.remove("connected");}
 }
-
+async function changePendingSheet(fileId){
+  if(!fileId)return;
+  try{const response=await fetch("/api/pending/google/sheets/selected",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({fileId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Sheet change nahi hui.");toast("ok","Active Google Sheet change ho gayi.");}
+  catch(error){toast("err",error.message);}
+}
+async function removeSelectedPendingSheet(){
+  const select=document.getElementById("pendingSheetSelect"),fileId=select&&select.value;
+  if(!fileId||!confirm("Is Google Sheet ko Seva360 list se hatana hai? Google Drive se file delete nahi hogi."))return;
+  try{const response=await fetch("/api/pending/google/sheets/"+encodeURIComponent(fileId),{method:"DELETE",credentials:"same-origin"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Remove nahi hua.");await loadPendingSheetList();toast("ok","Sheet list se hata di gayi. Google Drive file surakshit hai.");}
+  catch(error){toast("err",error.message);}
+}
 let pendingPickerLoaded=false;
 function loadGooglePicker(callback){
   if(pendingPickerLoaded&&window.google?.picker){callback();return;}
@@ -1070,8 +1095,10 @@ async function openGoogleSheetPicker(){
           if(data.action===google.picker.Action.PICKED){
             const file=data.docs&&data.docs[0];
             if(file){
-              document.getElementById('googlePickerResult').textContent='Selected: '+file.name+' (ID: '+file.id+')';
-              toast('ok','Spreadsheet select ho gayi. Agla step isse app se save aur sync karna hai.');
+              fetch("/api/pending/google/sheets",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({fileId:file.id,name:file.name})})
+                .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||"Sheet save nahi hui.");document.getElementById("googlePickerResult").textContent="Connected: "+file.name;await loadPendingSheetList();})
+                .then(()=>toast("ok","Google Sheet aapke Seva360 account me save ho gayi."))
+                .catch(error=>toast("err",error.message||"Sheet save nahi hui."));
             }
           }else if(data.action===google.picker.Action.CANCEL){toast('warn','Spreadsheet selection cancel hui.');}
         }).build();
