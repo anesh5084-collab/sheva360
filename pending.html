@@ -367,6 +367,11 @@ textarea.fc{resize:vertical;}
       <input type="text" class="fc" id="amDesc" placeholder="Thodi si jaankari…"/>
     </div>
     <div class="fg">
+      <label class="fl">Is Category ke Status (har line mein ek)</label>
+      <textarea class="fc" id="amStatuses" rows="4" placeholder="Pending&#10;Vivechna Jari&#10;Charge-sheet&#10;Nistaarit"></textarea>
+      <div style="font-size:11px;color:var(--muted);margin-top:5px">Har line ek alag Status hoga. Baad mein Category Edit se badal sakte hain.</div>
+    </div>
+    <div class="fg">
       <label class="fl">Google Spreadsheet (optional)</label>
       <select class="fc" id="amSpreadsheet" onchange="loadCategorySpreadsheetTabs()"><option value="">Spreadsheet select karein</option></select>
     </div>
@@ -655,90 +660,36 @@ function openModule(mid){
 }
 
 function renderModuleTable(){
-  const m = modules.find(x=>x.id===curModuleId); if(!m)return;
-  const q  = document.getElementById('modSearch').value.toLowerCase();
-  const sf = document.getElementById('modStatusFilter').value;
-  const can = role==='admin'||role==='sho'||role==='hcm';
-
-  // Stats
-  const total   = m.records.length;
-  const pending = m.records.filter(r=>r.status==='pending').length;
-  const prog    = m.records.filter(r=>r.status==='progress').length;
-  const solved  = m.records.filter(r=>r.status==='solved'||r.status==='closed').length;
-  document.getElementById('ms-total').textContent   = total;
-  document.getElementById('ms-pending').textContent = pending;
-  document.getElementById('ms-progress').textContent= prog;
-  document.getElementById('ms-solved').textContent  = solved;
-
-  // Data cols (skip auto + status from header, handled separately)
-  const dataCols = m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
-
-  // Filter records
-  let recs = m.records.filter(r=>{
-    if(sf && r.status!==sf) return false;
-    if(q){
-      const vals = Object.values(r.data||{}).join(' ').toLowerCase();
-      if(!vals.includes(q)) return false;
-    }
-    return true;
+  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  const q=document.getElementById('modSearch').value.toLowerCase();
+  const filter=document.getElementById('modStatusFilter'),oldFilter=filter.value;
+  const can=role==='admin'||role==='sho'||role==='hcm';
+  const statuses=m.statusOptions&&m.statusOptions.length?m.statusOptions:['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya'];
+  document.getElementById('ms-total').textContent=m.records.length;
+  ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{
+    const stat=statuses[i]||'';
+    document.getElementById(id).textContent=stat?m.records.filter(r=>r.status===stat).length:0;
+    document.getElementById(id).parentElement.querySelector('.ms-lbl').textContent=stat;
   });
-
-  // THEAD
-  const thead = document.getElementById('modThead');
-  thead.innerHTML = `<tr>
-    <th>#</th>
-    ${dataCols.map(c=>`<th>${c.name}</th>`).join('')}
-    <th>Status</th>
-    <th>Note</th>
-    <th>Actions</th>
-  </tr>`;
-
-  // TBODY
-  const tbody = document.getElementById('modTbody');
-  if(!recs.length){
-    tbody.innerHTML=`<tr><td colspan="${dataCols.length+4}" class="empty-row">
-      <i class="fas fa-inbox" style="font-size:30px;opacity:.2;display:block;margin-bottom:8px"></i>
-      Koi record nahi mila.
-    </td></tr>`;
-    return;
-  }
-  tbody.innerHTML = recs.map((r,i)=>{
-    const stMap = {pending:'sb-pending',progress:'sb-progress',solved:'sb-solved',closed:'sb-closed'};
-    const stLbl = {pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'};
-    return `<tr>
-      <td style="color:var(--muted);font-size:12px">${i+1}</td>
-      ${dataCols.map(c=>`<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.data[c.id]||''}">${r.data[c.id]||'<span style="color:var(--muted)">—</span>'}</td>`).join('')}
-      <td>
-        ${can
-          ? `<span class="sbadge ${stMap[r.status]||'sb-pending'}" style="cursor:pointer"
-               onclick="quickStatus(${r.id})">${stLbl[r.status]||r.status}</span>`
-          : `<span class="sbadge ${stMap[r.status]||'sb-pending'}">${stLbl[r.status]||r.status}</span>`
-        }
-      </td>
-      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12px">${r.note||'—'}</td>
-      <td>
-        <div class="row-acts">
-          <button class="ra ra-view" onclick="viewRecord(${r.id})" title="Dekhein"><i class="fas fa-eye"></i></button>
-          ${can?`
-          <button class="ra ra-edit" onclick="editRecord(${r.id})" title="Edit"><i class="fas fa-pen"></i></button>
-          <button class="ra ra-del"  onclick="delRecord(${r.id})"  title="Delete"><i class="fas fa-trash"></i></button>
-          `:''}
-        </div>
-      </td>
-    </tr>`;
-  }).join('');
+  filter.innerHTML='<option value="">Sabhi Status</option>'+statuses.map(st=>'<option value="'+escapeReportHtml(st)+'">'+escapeReportHtml(st)+'</option>').join('');
+  filter.value=statuses.includes(oldFilter)?oldFilter:'';
+  const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
+  const recs=m.records.filter(r=>(!filter.value||r.status===filter.value)&&(!q||Object.values(r.data||{}).join(' ').toLowerCase().includes(q)));
+  document.getElementById('modThead').innerHTML='<tr><th>#</th>'+dataCols.map(c=>'<th>'+escapeReportHtml(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th><th>Actions</th></tr>';
+  const tbody=document.getElementById('modTbody');
+  if(!recs.length){tbody.innerHTML='<tr><td colspan="'+(dataCols.length+4)+'" class="empty-row">Koi record nahi mila.</td></tr>';return;}
+  tbody.innerHTML=recs.map((r,i)=>'<tr><td style="color:var(--muted);font-size:12px">'+(i+1)+'</td>'+
+    dataCols.map(c=>'<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+escapeReportHtml(r.data?.[c.id]||'')+'">'+escapeReportHtml(r.data?.[c.id]||'—')+'</td>').join('')+
+    '<td><span class="sbadge '+statusClass(m,r.status)+'" '+(can?'style="cursor:pointer" onclick="quickStatus('+r.id+')"':'')+'>'+escapeReportHtml(r.status||statuses[0])+'</span></td>'+
+    '<td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)">'+escapeReportHtml(r.note||'—')+'</td><td><div class="row-acts"><button class="ra ra-view" onclick="viewRecord('+r.id+')" title="Dekhein"><i class="fas fa-eye"></i></button>'+(can?'<button class="ra ra-edit" onclick="editRecord('+r.id+')" title="Edit"><i class="fas fa-pen"></i></button><button class="ra ra-del" onclick="delRecord('+r.id+')" title="Delete"><i class="fas fa-trash"></i></button>':'')+'</div></td></tr>').join('');
 }
 
 function quickStatus(rid){
-  const m = modules.find(x=>x.id===curModuleId); if(!m)return;
-  const r = m.records.find(x=>x.id===rid); if(!r)return;
-  const order = ['pending','progress','solved','closed'];
-  const ni = (order.indexOf(r.status)+1)%order.length;
-  r.status = order[ni];
-  renderModuleTable();
-  const lbl = {pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'};
-  toast('ok','Status → '+lbl[r.status]);
-  persistPendingTrackerData();
+  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  const r=m.records.find(x=>x.id===rid);if(!r)return;
+  const options=m.statusOptions&&m.statusOptions.length?m.statusOptions:['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya'];
+  r.status=options[(options.indexOf(r.status)+1)%options.length];
+  renderModuleTable();toast('ok','Status → '+r.status);persistPendingTrackerData();
 }
 
 // ══════════════════════════════════════════
@@ -808,7 +759,7 @@ async function loadCategorySpreadsheetTabs(){
   try{const response=await fetch('/api/pending/google/sheet-tabs?fileId='+encodeURIComponent(fileId),{credentials:'same-origin',cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Worksheet list load nahi hui.');tabSelect.innerHTML='<option value="">Worksheet select karein</option>';data.tabs.forEach(tab=>tabSelect.add(new Option(tab.title,tab.title)));if(!data.tabs.length)preview.textContent='Koi worksheet nahi mili.';}
   catch(error){tabSelect.innerHTML='<option value="">Worksheet load nahi hui</option>';preview.textContent=error.message;toast('err',error.message);}
 }
-async function previewCategoryHeaders(){
+async async function previewCategoryHeaders(){
   const fileId=document.getElementById('amSpreadsheet').value,tab=document.getElementById('amWorksheet').value,preview=document.getElementById('amHeaderPreview');
   if(!fileId||!tab){preview.textContent='';return;}
   const key=fileId+'::'+tab;
@@ -822,6 +773,7 @@ async function openAddModule(){
   editingModId = null;
   document.getElementById('amName').value='';
   document.getElementById('amDesc').value='';
+  document.getElementById('amStatuses').value='Pending\\nChal Raha Hai\\nSolve Ho Gaya\\nBand Kar Diya';
   selectedIcon  = ICONS[0];
   selectedColor = COLORS[0];
   categoryImportedColumns=null;categoryHeaderCache={};
@@ -886,6 +838,8 @@ function selColor(c,el){
 function saveModule(){
   const name = document.getElementById('amName').value.trim();
   if(!name){toast('warn','Category ka naam zaroori hai');return;}
+  const statusOptions=[...new Set(document.getElementById('amStatuses').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean))];
+  if(!statusOptions.length){toast('warn','Kam se kam ek Status likhein.');return;}
   const sourceSpreadsheetId=document.getElementById('amSpreadsheet').value;
   const sourceWorksheet=document.getElementById('amWorksheet').value;
   if(sourceSpreadsheetId&&!sourceWorksheet){toast('warn','Worksheet / Tab select karein.');return;}
@@ -906,7 +860,7 @@ function saveModule(){
       id:'mod_'+Date.now(), name,
       desc:document.getElementById('amDesc').value.trim(),
       icon:selectedIcon, color:selectedColor,
-      columns:categoryImportedColumns?.length?categoryImportedColumns:[...DEFAULT_COLUMNS], records:[], sourceSpreadsheetId:sourceSpreadsheetId||null, sourceWorksheet:sourceWorksheet||null
+      columns:categoryImportedColumns?.length?[...DEFAULT_COLUMNS,...categoryImportedColumns]:[...DEFAULT_COLUMNS], records:[], statusOptions, sourceSpreadsheetId:sourceSpreadsheetId||null, sourceWorksheet:sourceWorksheet||null
     };
     modules.push(newM);
     toast('ok',name+' category bana di gayi!');
@@ -1022,6 +976,16 @@ function editRecord(rid){
   document.getElementById('recModal').classList.add('show');
 }
 
+function buildStatusSelect(m,current){
+  const options=m.statusOptions&&m.statusOptions.length?m.statusOptions:['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya'];
+  const select=document.getElementById('fStatus');
+  select.innerHTML=options.map(label=>'<option value=\"'+escapeReportHtml(label)+'\">'+escapeReportHtml(label)+'</option>').join('');
+  select.value=options.includes(current)?current:options[0];
+}
+function statusClass(m,status){
+  const options=m.statusOptions&&m.statusOptions.length?m.statusOptions:['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya'];
+  return ['sb-pending','sb-progress','sb-solved','sb-closed'][Math.max(0,options.indexOf(status))%4];
+}
 function buildDynForm(m, data){
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
   const half = Math.ceil(dataCols.length/2);
@@ -1096,13 +1060,13 @@ function viewRecord(rid){
   const m=modules.find(x=>x.id===curModuleId); if(!m)return;
   const r=m.records.find(x=>x.id===rid); if(!r)return;
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
-  const stLbl={pending:'🔴 Pending',progress:'🟡 Chal Raha Hai',solved:'🟢 Solve Ho Gaya',closed:'⚫ Band'};
+  const stLbl=r.status||'—';
   document.getElementById('vmTitle').textContent=m.name+' — Record #'+rid;
   document.getElementById('viewContent').innerHTML=`
     <div class="detail-grid">
       <div class="dg-item" style="grid-column:1/-1">
         <div class="dg-label">Status</div>
-        <div class="dg-val">${stLbl[r.status]||r.status}</div>
+        <div class="dg-val">${escapeReportHtml(stLbl)}</div>
       </div>
       ${dataCols.map(c=>`
         <div class="dg-item">
