@@ -227,7 +227,10 @@ textarea.fc{resize:vertical;}
 .google-status{font-size:11px;padding:5px 9px;border-radius:20px;background:rgba(255,255,255,.07);color:var(--muted);}
 .google-status.connected{background:rgba(39,174,96,.14);color:#2ecc71;}
 
+
+.google-picker-result{font-size:11px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere;}
 </style>
+<script src="https://apis.google.com/js/api.js" async defer></script>
 </head>
 <body>
 
@@ -275,7 +278,7 @@ textarea.fc{resize:vertical;}
       <div class="google-connect-actions">
         <span class="google-status" id="googleConnectStatus">Connection check ho raha hai…</span>
         <button class="btn btn-gold" id="googleConnectBtn" onclick="connectGoogleSheets()"><i class="fab fa-google"></i> Google Connect</button>
-        <button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect</button>
+        <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-file-excel"></i> Select Spreadsheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect</button><div class="google-picker-result" id="googlePickerResult"></div>
       </div>
     </div>
 
@@ -1033,16 +1036,50 @@ document.querySelectorAll('.moverlay').forEach(o=>
 // ══════════════════════════════════════════
 
 async function refreshGoogleConnectionStatus(){
-  const statusEl=document.getElementById('googleConnectStatus'), connectBtn=document.getElementById('googleConnectBtn'), disconnectBtn=document.getElementById('googleDisconnectBtn');
-  if(!statusEl||!connectBtn||!disconnectBtn)return;
+  const statusEl=document.getElementById('googleConnectStatus'), connectBtn=document.getElementById('googleConnectBtn'), disconnectBtn=document.getElementById('googleDisconnectBtn'), pickBtn=document.getElementById('googlePickBtn');
+  if(!statusEl||!connectBtn||!disconnectBtn||!pickBtn)return;
   try{
     const response=await fetch('/api/pending/google/status',{credentials:'same-origin'});
     if(!response.ok)throw new Error('Status unavailable');
     const data=await response.json();
-    if(data.connected){statusEl.textContent='Google account connected';statusEl.classList.add('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Reconnect Google';disconnectBtn.style.display='inline-flex';}
-    else{statusEl.textContent='Google account not connected';statusEl.classList.remove('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Google Connect';disconnectBtn.style.display='none';}
+    if(data.connected){statusEl.textContent='Google account connected';statusEl.classList.add('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Reconnect Google';disconnectBtn.style.display='inline-flex';pickBtn.style.display='inline-flex';}
+    else{statusEl.textContent='Google account not connected';statusEl.classList.remove('connected');connectBtn.innerHTML='<i class="fab fa-google"></i> Google Connect';disconnectBtn.style.display='none';pickBtn.style.display='none';}
   }catch(error){statusEl.textContent='Login karke connection check karein';statusEl.classList.remove('connected');}
 }
+
+let pendingPickerLoaded=false;
+function loadGooglePicker(callback){
+  if(pendingPickerLoaded&&window.google?.picker){callback();return;}
+  if(!window.gapi){toast('err','Google Picker library load nahi hui. Page refresh karein.');return;}
+  window.gapi.load('picker',{callback:()=>{pendingPickerLoaded=true;callback();}});
+}
+async function openGoogleSheetPicker(){
+  try{
+    const response=await fetch('/api/pending/google/picker-config',{credentials:'same-origin',cache:'no-store'});
+    const config=await response.json();
+    if(!response.ok)throw new Error(config.error||'Picker configuration unavailable');
+    loadGooglePicker(()=>{
+      const view=new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMimeTypes('application/vnd.google-apps.spreadsheet');
+      const picker=new google.picker.PickerBuilder()
+        .setDeveloperKey(config.apiKey)
+        .setAppId(config.appId)
+        .setOAuthToken(config.accessToken)
+        .addView(view)
+        .setOrigin(window.location.protocol+'//'+window.location.host)
+        .setCallback(data=>{
+          if(data.action===google.picker.Action.PICKED){
+            const file=data.docs&&data.docs[0];
+            if(file){
+              document.getElementById('googlePickerResult').textContent='Selected: '+file.name+' (ID: '+file.id+')';
+              toast('ok','Spreadsheet select ho gayi. Agla step isse app se save aur sync karna hai.');
+            }
+          }else if(data.action===google.picker.Action.CANCEL){toast('warn','Spreadsheet selection cancel hui.');}
+        }).build();
+      picker.setVisible(true);
+    });
+  }catch(error){toast('err',error.message||'Google Sheet select nahi ho payi.');}
+}
+
 function connectGoogleSheets(){window.location.href='/api/pending/google/connect';}
 async function disconnectGoogleSheets(){
   if(!confirm('Google account disconnect karna hai?'))return;
