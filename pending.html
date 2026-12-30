@@ -871,7 +871,7 @@ function saveModule(){
     modules.push(newM);
     toast('ok',name+' category bana di gayi!');
   }
-  closeM('addModModal'); renderHome(); persistPendingTrackerData(); persistPendingTrackerData();
+  closeM('addModModal'); renderHome(); persistPendingTrackerData();
 }
 
 function deleteModule(mid){
@@ -1183,14 +1183,20 @@ async function initializePendingTracker(){
     await loadPendingTrackerData();toast("ok","Pending Tracker Google Sheet initialize ho gayi.");
   }catch(error){toast("err",error.message);}
 }
+let pendingSyncAgain=false;
 async function persistPendingTrackerData(){
-  if(!pendingSyncInitialized||pendingSyncBusy)return;
+  if(!pendingSyncInitialized)return;
+  if(pendingSyncBusy){pendingSyncAgain=true;return;}
   pendingSyncBusy=true;
   try{
-    const response=await fetch("/api/pending/google/data",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({modules})});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||"Google Sheet save nahi hui.");
+    do{
+      pendingSyncAgain=false;
+      const payload=JSON.stringify({modules});
+      const response=await fetch("/api/pending/google/data",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:payload});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Google Sheet save nahi hui.");
+    }while(pendingSyncAgain);
   }catch(error){toast("err","Google Sheet sync error: "+error.message);}
-  finally{pendingSyncBusy=false;}
+  finally{pendingSyncBusy=false;if(pendingSyncAgain){pendingSyncAgain=false;persistPendingTrackerData();}}
 }
 
 let pendingConnectedSheets=[];
