@@ -594,45 +594,25 @@ function goHome(){
 }
 
 function renderHome(){
-  const grid = document.getElementById('moduleGrid');
-  const can  = role==='admin'||role==='sho'||role==='hcm';
-  grid.innerHTML = modules.map(m=>{
-    const total   = m.records.length;
-    const pending = m.records.filter(r=>r.status==='pending').length;
-    const prog    = m.records.filter(r=>r.status==='progress').length;
+  const grid=document.getElementById('moduleGrid');
+  const can=role==='admin'||role==='sho'||role==='hcm';
+  grid.innerHTML=modules.map(m=>{
+    const total=m.records.length;
+    const statuses=m.statusOptions&&m.statusOptions.length?m.statusOptions:['pending','progress','solved','closed'];
+    const first=m.records.filter(r=>r.status===statuses[0]).length;
+    const second=m.records.filter(r=>r.status===statuses[1]).length;
     return `<div class="module-card" onclick="openModule('${m.id}')">
       <div class="mc-top" style="background:${m.color}"></div>
-      <div class="mc-body">
-        <div class="mc-icon" style="background:${m.color}22;color:${m.color}">
-          <i class="fas ${m.icon}"></i>
-        </div>
-        <div class="mc-name">${m.name}</div>
-        <div class="mc-desc">${m.desc||'Click karein records dekhne ke liye'}</div>
+      <div class="mc-body"><div class="mc-icon" style="background:${m.color}22;color:${m.color}"><i class="fas ${m.icon}"></i></div>
+        <div class="mc-name">${escapeReportHtml(m.name)}</div><div class="mc-desc">${escapeReportHtml(m.desc||'Click karein records dekhne ke liye')}</div></div>
+      <div class="mc-footer"><div class="mc-count">
+        <div><div class="mc-num" style="color:${m.color}">${total}</div><div class="mc-lbl">Kul</div></div>
+        <div style="width:1px;height:30px;background:var(--border)"></div>
+        <div><div class="mc-num" style="color:#e74c3c;font-size:18px">${first}</div><div class="mc-lbl">${escapeReportHtml(statuses[0]||'Status 1')}</div></div>
+        <div><div class="mc-num" style="color:var(--accent);font-size:18px">${second}</div><div class="mc-lbl">${escapeReportHtml(statuses[1]||'Status 2')}</div></div>
       </div>
-      <div class="mc-footer">
-        <div class="mc-count">
-          <div>
-            <div class="mc-num" style="color:${m.color}">${total}</div>
-            <div class="mc-lbl">Kul</div>
-          </div>
-          <div style="width:1px;height:30px;background:var(--border)"></div>
-          <div>
-            <div class="mc-num" style="color:#e74c3c;font-size:18px">${pending}</div>
-            <div class="mc-lbl">${statuses[0]||"Status 1"}</div>
-          </div>
-          <div>
-            <div class="mc-num" style="color:var(--accent);font-size:18px">${prog}</div>
-            <div class="mc-lbl">${statuses[1]||"Status 2"}</div>
-          </div>
-        </div>
-        ${can?`<div class="mc-acts" onclick="event.stopPropagation()">
-          <button class="mc-act mc-act-edit" title="Edit Module" onclick="openEditModule('${m.id}')"><i class="fas fa-pen"></i></button>
-          <button class="mc-act mc-act-col"  title="Columns"     onclick="openModule('${m.id}');setTimeout(()=>openColManager(),50)"><i class="fas fa-columns"></i></button>
-          <button class="mc-act mc-act-del"  title="Delete"      onclick="deleteModule('${m.id}')"><i class="fas fa-trash"></i></button>
-        </div>`:''
-        }
-      </div>
-    </div>`;
+      ${can?`<div class="mc-acts" onclick="event.stopPropagation()"><button class="mc-act mc-act-edit" title="Edit Module" onclick="openEditModule('${m.id}')"><i class="fas fa-pen"></i></button><button class="mc-act mc-act-col" title="Columns" onclick="openModule('${m.id}');setTimeout(()=>openColManager(),50)"><i class="fas fa-columns"></i></button><button class="mc-act mc-act-del" title="Delete" onclick="deleteModule('${m.id}')"><i class="fas fa-trash"></i></button></div>`:''}
+      </div></div>`;
   }).join('');
 }
 
@@ -761,7 +741,7 @@ async function loadCategorySpreadsheetTabs(){
   try{const response=await fetch('/api/pending/google/sheet-tabs?fileId='+encodeURIComponent(fileId),{credentials:'same-origin',cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Worksheet list load nahi hui.');tabSelect.innerHTML='<option value="">Worksheet select karein</option>';data.tabs.forEach(tab=>tabSelect.add(new Option(tab.title,tab.title)));if(!data.tabs.length)preview.textContent='Koi worksheet nahi mili.';}
   catch(error){tabSelect.innerHTML='<option value="">Worksheet load nahi hui</option>';preview.textContent=error.message;toast('err',error.message);}
 }
-async async function previewCategoryHeaders(){
+async function previewCategoryHeaders(){
   const fileId=document.getElementById('amSpreadsheet').value,tab=document.getElementById('amWorksheet').value,preview=document.getElementById('amHeaderPreview');
   if(!fileId||!tab){preview.textContent='';return;}
   const key=fileId+'::'+tab;
