@@ -791,7 +791,7 @@ function saveModule(){
     modules.push(newM);
     toast('ok',name+' category bana di gayi!');
   }
-  closeM('addModModal'); renderHome(); persistPendingTrackerData();
+  closeM('addModModal'); renderHome(); persistPendingTrackerData(); persistPendingTrackerData();
 }
 
 function deleteModule(mid){
@@ -1123,7 +1123,7 @@ async function openGoogleSheetPicker(){
             const file=data.docs&&data.docs[0];
             if(file){
               fetch("/api/pending/google/sheets",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({fileId:file.id,name:file.name})})
-                .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||"Sheet save nahi hui.");document.getElementById("googlePickerResult").textContent="Connected: "+file.name;await loadPendingSheetList();})
+                .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||"Sheet save nahi hui.");document.getElementById("googlePickerResult").textContent="Connected: "+file.name;await loadPendingSheetList();await loadPendingTrackerData();})
                 .then(()=>toast("ok","Google Sheet aapke Seva360 account me save ho gayi."))
                 .catch(error=>toast("err",error.message||"Sheet save nahi hui."));
             }
