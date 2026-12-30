@@ -841,7 +841,7 @@ function selColor(c,el){
   el.classList.add('sel');
 }
 
-function saveModule(){
+async function saveModule(){
   const name = document.getElementById('amName').value.trim();
   if(!name){toast('warn','Category ka naam zaroori hai');return;}
   const statusOptions=[...new Set(document.getElementById('amStatuses').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
@@ -854,7 +854,7 @@ function saveModule(){
     const m = modules.find(x=>x.id===editingModId);
     m.name=name; m.desc=document.getElementById('amDesc').value.trim();
     m.icon=selectedIcon; m.color=selectedColor;
-    toast('ok','Category update ho gayi');
+
     if(curModuleId===editingModId){
       document.getElementById('mvTitle').textContent=name;
       const ic=document.getElementById('mvIcon');
@@ -869,9 +869,11 @@ function saveModule(){
       columns:categoryImportedColumns?.length?[...DEFAULT_COLUMNS,...categoryImportedColumns]:[...DEFAULT_COLUMNS], records:[], statusOptions, sourceSpreadsheetId:sourceSpreadsheetId||null, sourceWorksheet:sourceWorksheet||null
     };
     modules.push(newM);
-    toast('ok',name+' category bana di gayi!');
+
   }
-  closeM('addModModal'); renderHome(); persistPendingTrackerData();
+  closeM('addModModal'); renderHome();
+  try{await persistPendingTrackerData();toast('ok',name+' category Google Sheet me save ho gayi!');}
+  catch(error){toast('err','Category save nahi hui. Internet check karke dobara try karein.');}
 }
 
 function deleteModule(mid){
@@ -1184,19 +1186,19 @@ async function initializePendingTracker(){
   }catch(error){toast("err",error.message);}
 }
 let pendingSyncAgain=false;
+let pendingSyncPromise=Promise.resolve();
 async function persistPendingTrackerData(){
-  if(!pendingSyncInitialized)return;
-  if(pendingSyncBusy){pendingSyncAgain=true;return;}
-  pendingSyncBusy=true;
-  try{
-    do{
-      pendingSyncAgain=false;
-      const payload=JSON.stringify({modules});
-      const response=await fetch("/api/pending/google/data",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:payload});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||"Google Sheet save nahi hui.");
-    }while(pendingSyncAgain);
-  }catch(error){toast("err","Google Sheet sync error: "+error.message);}
-  finally{pendingSyncBusy=false;if(pendingSyncAgain){pendingSyncAgain=false;persistPendingTrackerData();}}
+  if(!pendingSyncInitialized)throw new Error("Google Sheet sync abhi initialize nahi hai.");
+  const payload=JSON.stringify({modules});
+  const saveTask=pendingSyncPromise.catch(()=>{}).then(async()=>{
+    const response=await fetch("/api/pending/google/data",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:payload});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Google Sheet save nahi hui.");
+    return data;
+  });
+  pendingSyncPromise=saveTask;
+  try{return await saveTask;}
+  catch(error){toast("err","Google Sheet sync error: "+error.message);throw error;}
 }
 
 let pendingConnectedSheets=[];
