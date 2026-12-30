@@ -278,7 +278,7 @@ textarea.fc{resize:vertical;}
       <div class="google-connect-actions">
         <span class="google-status" id="googleConnectStatus">Connection check ho raha hai…</span>
         <button class="btn btn-gold" id="googleConnectBtn" onclick="connectGoogleSheets()"><i class="fab fa-google"></i> Google Connect</button>
-        <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-plus"></i> Add Google Sheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect Google</button><div class="google-picker-result" id="googlePickerResult"></div><div style="width:100%;max-width:520px;margin-top:10px"><label for="pendingSheetSelect" style="display:block;margin-bottom:6px">Connected Google Sheets</label><select id="pendingSheetSelect" class="fc" onchange="changePendingSheet(this.value)"><option value="">No spreadsheet added</option></select><button class="btn btn-out" id="removePendingSheetBtn" style="display:none;margin-top:8px" onclick="removeSelectedPendingSheet()">Remove selected Sheet</button></div>
+        <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-plus"></i> Add Google Sheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect Google</button><div class="google-picker-result" id="googlePickerResult"></div><button class="btn btn-out" id="pendingInitializeBtn" style="display:none;margin-top:8px" onclick="initializePendingTracker()">Initialize Pending Tracker Sheet</button><div style="width:100%;max-width:520px;margin-top:10px"><label for="pendingSheetSelect" style="display:block;margin-bottom:6px">Connected Google Sheets</label><select id="pendingSheetSelect" class="fc" onchange="changePendingSheet(this.value)"><option value="">No spreadsheet added</option></select><button class="btn btn-out" id="removePendingSheetBtn" style="display:none;margin-top:8px" onclick="removeSelectedPendingSheet()">Remove selected Sheet</button></div>
       </div>
     </div>
 
@@ -535,24 +535,7 @@ let modules = [
 let nextModNum = 4;
 let nextRecId  = 1;
 
-// Seed some sample records
-(function seed(){
-  const today = new Date().toISOString().split('T')[0];
-  const pd = (n)=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().split('T')[0];};
-  modules[0].records = [
-    {id:nextRecId++,status:'pending',  data:{c1:'123/2024',c2:'IPC 302',c3:'Ram Prasad',c4:'Ajnabi',c5:pd(30),c6:'SI Yadav',c7:'Giraftari baki'}},
-    {id:nextRecId++,status:'progress', data:{c1:'087/2024',c2:'IPC 420',c3:'Sunita Devi',c4:'Mohan Lal',c5:pd(15),c6:'ASI Tiwari',c7:'Puchhtaach jaari'}},
-    {id:nextRecId++,status:'pending',  data:{c1:'201/2024',c2:'IPC 379',c3:'Ramesh',c4:'',c5:pd(5),c6:'HC Singh',c7:'Anusandhan baki'}},
-  ];
-  modules[1].records = [
-    {id:nextRecId++,status:'pending',data:{c1:'M-11/24',c2:'Shyam Babu',c3:pd(10),c4:'Anishchit',c5:'Nahi Hua',c6:'SI Mishra'}},
-    {id:nextRecId++,status:'progress',data:{c1:'M-12/24',c2:'Lata Bai',c3:pd(3),c4:'Dudhaghata',c5:'Ho Gaya',c6:'SI Mishra'}},
-  ];
-  modules[2].records = [
-    {id:nextRecId++,status:'pending',data:{c1:'Bunty Kumar',c2:'14',c3:'Purush',c4:pd(7),c5:'Gandhi Nagar',c6:'Ram Kumar',c7:'9800000099'}},
-    {id:nextRecId++,status:'solved', data:{c1:'Savitri Devi',c2:'45',c3:'Mahila',c4:pd(20),c5:'Rajendra Nagar',c6:'Arjun Lal',c7:'9800000088'}},
-  ];
-})();
+// Demo records are intentionally disabled: never upload sample police data to a real spreadsheet.
 
 // ══════════════════════════════════════════
 //  ROLE
@@ -808,7 +791,7 @@ function saveModule(){
     modules.push(newM);
     toast('ok',name+' category bana di gayi!');
   }
-  closeM('addModModal'); renderHome();
+  closeM('addModModal'); renderHome(); persistPendingTrackerData();
 }
 
 function deleteModule(mid){
@@ -816,7 +799,7 @@ function deleteModule(mid){
   if(!confirm(`"${m.name}" aur iske saare ${m.records.length} records delete ho jayenge. Pakka?`))return;
   modules=modules.filter(x=>x.id!==mid);
   if(curModuleId===mid) goHome(); else renderHome();
-  toast('warn','Category delete kar di gayi');
+  toast('warn','Category delete kar di gayi'); persistPendingTrackerData();
 }
 
 // ══════════════════════════════════════════
@@ -890,7 +873,7 @@ function saveColumns(){
   m.columns=tempColumns;
   closeM('colModal');
   renderModuleTable();
-  toast('ok','Columns save ho gaye!');
+  toast('ok','Columns save ho gaye!'); persistPendingTrackerData();
 }
 
 // ══════════════════════════════════════════
@@ -982,7 +965,7 @@ function delRecord(rid){
   if(!confirm('Is record ko delete karein?'))return;
   m.records=m.records.filter(x=>x.id!==rid);
   renderModuleTable(); renderHome();
-  toast('warn','Record delete ho gaya');
+  toast('warn','Record delete ho gaya'); persistPendingTrackerData();
 }
 
 // ══════════════════════════════════════════
@@ -1035,6 +1018,49 @@ document.querySelectorAll('.moverlay').forEach(o=>
 //  INIT
 // ══════════════════════════════════════════
 
+
+let pendingSyncInitialized=false;
+let pendingSyncBusy=false;
+async function loadPendingTrackerData(){
+  if(!pendingConnectedSheets.length){pendingSyncInitialized=false;return;}
+  const response=await fetch("/api/pending/google/data",{credentials:"same-origin",cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"Pending Tracker data load nahi hua.");
+  if(!data.initialized){
+    pendingSyncInitialized=false;
+    const result=document.getElementById("googlePickerResult");
+    if(result)result.textContent="Is Sheet mein Pending Tracker setup nahi hai. Initialize karne par naye PT_ tabs banenge; maujooda tabs safe rahenge.";
+    const button=document.getElementById("pendingInitializeBtn");
+    if(button)button.style.display="inline-flex";
+    return;
+  }
+  pendingSyncInitialized=true;
+  const button=document.getElementById("pendingInitializeBtn");
+  if(button)button.style.display="none";
+  modules=data.modules;
+  nextRecId=1;
+  modules.forEach(m=>m.records.forEach(r=>{const n=Number(r.id);if(Number.isFinite(n))nextRecId=Math.max(nextRecId,n+1);}));
+  renderHome();
+  if(curModuleId)renderModuleTable();
+}
+async function initializePendingTracker(){
+  if(!confirm("Is spreadsheet mein Pending Tracker ke naye tabs banaye jayenge. Maujooda tabs/data ko nahi badla jayega. Continue?"))return;
+  try{
+    const response=await fetch("/api/pending/google/data/initialize",{method:"POST",credentials:"same-origin"});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Initialize failed");
+    await loadPendingTrackerData();toast("ok","Pending Tracker Google Sheet initialize ho gayi.");
+  }catch(error){toast("err",error.message);}
+}
+async function persistPendingTrackerData(){
+  if(!pendingSyncInitialized||pendingSyncBusy)return;
+  pendingSyncBusy=true;
+  try{
+    const response=await fetch("/api/pending/google/data",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({modules})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Google Sheet save nahi hui.");
+  }catch(error){toast("err","Google Sheet sync error: "+error.message);}
+  finally{pendingSyncBusy=false;}
+}
+
 let pendingConnectedSheets=[];
 async function loadPendingSheetList(){
   const select=document.getElementById("pendingSheetSelect");
@@ -1059,17 +1085,18 @@ async function refreshGoogleConnectionStatus(){
     if(data.connected){statusEl.textContent="Google account connected";statusEl.classList.add("connected");connectBtn.innerHTML='<i class="fab fa-google"></i> Reconnect Google';disconnectBtn.style.display="inline-flex";pickBtn.style.display="inline-flex";}
     else{statusEl.textContent="Google account not connected";statusEl.classList.remove("connected");connectBtn.innerHTML='<i class="fab fa-google"></i> Google Connect';disconnectBtn.style.display="none";pickBtn.style.display="none";}
     await loadPendingSheetList();
+    if(pendingConnectedSheets.length)await loadPendingTrackerData();
   }catch(error){statusEl.textContent="Login karke connection check karein";statusEl.classList.remove("connected");}
 }
 async function changePendingSheet(fileId){
   if(!fileId)return;
-  try{const response=await fetch("/api/pending/google/sheets/selected",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({fileId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Sheet change nahi hui.");toast("ok","Active Google Sheet change ho gayi.");}
+  try{const response=await fetch("/api/pending/google/sheets/selected",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({fileId})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Sheet change nahi hui.");toast("ok","Active Google Sheet change ho gayi.");await loadPendingTrackerData();}
   catch(error){toast("err",error.message);}
 }
 async function removeSelectedPendingSheet(){
   const select=document.getElementById("pendingSheetSelect"),fileId=select&&select.value;
   if(!fileId||!confirm("Is Google Sheet ko Seva360 list se hatana hai? Google Drive se file delete nahi hogi."))return;
-  try{const response=await fetch("/api/pending/google/sheets/"+encodeURIComponent(fileId),{method:"DELETE",credentials:"same-origin"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Remove nahi hua.");await loadPendingSheetList();toast("ok","Sheet list se hata di gayi. Google Drive file surakshit hai.");}
+  try{const response=await fetch("/api/pending/google/sheets/"+encodeURIComponent(fileId),{method:"DELETE",credentials:"same-origin"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Remove nahi hua.");await loadPendingSheetList();await loadPendingTrackerData();toast("ok","Sheet list se hata di gayi. Google Drive file surakshit hai.");}
   catch(error){toast("err",error.message);}
 }
 let pendingPickerLoaded=false;
