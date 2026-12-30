@@ -919,7 +919,7 @@ const sharedPageRoles = ["sho", "admin", "hcm", "user", "reader", "administratio
 app.get("/Contact.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Contact.html"));
 app.get("/contact.html", requireAuth, requireRole(...sharedPageRoles), sendPage("Contact.html"));
 app.get("/Duty_chart.html", requireAuth, requireRole("sho", "admin", "hcm"), sendPage("Duty_chart.html"));
-app.get("/pending.html", requireAuth, requireRole("sho", "admin"), sendPage("pending.html"));
+app.get("/pending.html", requireAuth, requireRole(...sharedPageRoles), sendPage("pending.html"));
 app.get("/permission.html", requireAuth, requireRole("sho", "admin"), sendPage("permission.html"));
 app.get("/Deployment.html", requireAuth, requireRole("sho", "admin"), sendPage("Deployment.html"));
 app.get("/deployment.html", requireAuth, requireRole("sho", "admin"), sendPage("Deployment.html"));
