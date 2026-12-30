@@ -818,18 +818,35 @@ async function previewCategoryHeaders(){
     preview.textContent='Headers mil gaye: '+headers.join(' | ')+' (total '+headers.length+')';
   }catch(error){categoryImportedColumns=null;preview.textContent=error.message;toast('err',error.message);}
 }
-function openAddModule(){
+async function openAddModule(){
   editingModId = null;
   document.getElementById('amName').value='';
   document.getElementById('amDesc').value='';
   selectedIcon  = ICONS[0];
   selectedColor = COLORS[0];
-  categoryImportedColumns=null;categoryHeaderCache={};fillCategorySpreadsheetOptions();document.getElementById('amWorksheet').innerHTML='<option value="">Pehle Spreadsheet select karein</option>';document.getElementById('amHeaderPreview').textContent='';
+  categoryImportedColumns=null;categoryHeaderCache={};
+  const spreadsheetSelect=document.getElementById('amSpreadsheet');
+  spreadsheetSelect.innerHTML='<option value="">Google Sheets load ho rahi hain...</option>';
+  spreadsheetSelect.disabled=true;
+  document.getElementById('amWorksheet').innerHTML='<option value="">Pehle Spreadsheet select karein</option>';
+  document.getElementById('amHeaderPreview').textContent='';
   document.getElementById('amTitle').textContent='Nayi Category Banayein';
   buildIconGrid(); buildColorGrid();
   document.getElementById('addModModal').classList.add('show');
+  try{
+    await loadPendingSheetList();
+    fillCategorySpreadsheetOptions();
+    if(!pendingConnectedSheets.length){
+      document.getElementById('amHeaderPreview').textContent='Koi Google Spreadsheet add nahi hai. Pehle Google Sheets Connection mein Add Google Sheet karein.';
+    }
+  }catch(error){
+    spreadsheetSelect.innerHTML='<option value="">Spreadsheet list load nahi hui</option>';
+    document.getElementById('amHeaderPreview').textContent=error.message||'Google Sheets list load nahi hui.';
+    toast('err',error.message||'Google Sheets list load nahi hui.');
+  }finally{
+    spreadsheetSelect.disabled=false;
+  }
 }
-
 function openEditModule(mid){
   const m = modules.find(x=>x.id===mid); if(!m)return;
   editingModId = mid;
