@@ -281,7 +281,7 @@ textarea.fc{resize:vertical;}
       <div class="google-connect-actions">
         <span class="google-status" id="googleConnectStatus">Connection check ho raha hai…</span>
         <button class="btn btn-gold" id="googleConnectBtn" onclick="connectGoogleSheets()"><i class="fab fa-google"></i> Google Connect</button>
-        <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-plus"></i> Add Google Sheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect Google</button><div class="google-picker-result" id="googlePickerResult"></div><button class="btn btn-out" id="pendingInitializeBtn" style="display:none;margin-top:8px" onclick="initializePendingTracker()">Initialize Pending Tracker Sheet</button><div style="width:100%;max-width:520px;margin-top:10px"><label for="pendingSheetSelect" style="display:block;margin-bottom:6px">Connected Google Sheets</label><select id="pendingSheetSelect" class="fc" onchange="changePendingSheet(this.value)"><option value="">No spreadsheet added</option></select><button class="btn btn-out" id="removePendingSheetBtn" style="display:none;margin-top:8px" onclick="removeSelectedPendingSheet()">Remove selected Sheet</button></div>
+        <button class="btn btn-out" id="googlePickBtn" style="display:none" onclick="openGoogleSheetPicker()"><i class="fas fa-plus"></i> Add Google Sheet</button><button class="btn btn-out" id="googleDisconnectBtn" style="display:none" onclick="disconnectGoogleSheets()">Disconnect Google</button><div class="google-picker-result" id="googlePickerResult"></div><button class="btn btn-out" id="pendingInitializeBtn" style="display:none;margin-top:8px" onclick="initializePendingTracker()">Initialize Pending Tracker Sheet</button><button class="btn btn-gold" id="importAllWorksheetsBtn" style="margin-top:8px" onclick="importAllPendingWorksheets()"><i class="fas fa-file-import"></i> Import All Worksheets</button><div style="width:100%;max-width:520px;margin-top:10px"><label for="pendingSheetSelect" style="display:block;margin-bottom:6px">Connected Google Sheets</label><select id="pendingSheetSelect" class="fc" onchange="changePendingSheet(this.value)"><option value="">No spreadsheet added</option></select><button class="btn btn-out" id="removePendingSheetBtn" style="display:none;margin-top:8px" onclick="removeSelectedPendingSheet()">Remove selected Sheet</button></div>
       </div>
     </div>
   </div>
@@ -1109,6 +1109,34 @@ async function loadPendingTrackerData(){
   modules.forEach(m=>m.records.forEach(r=>{const n=Number(r.id);if(Number.isFinite(n))nextRecId=Math.max(nextRecId,n+1);}));
   renderHome();
   if(curModuleId)renderModuleTable();
+}
+async function importAllPendingWorksheets(){
+  const fileId=document.getElementById("pendingSheetSelect")?.value;
+  if(!fileId){toast("warn","Pehle Google Spreadsheet select karein.");return;}
+  if(!confirm("Selected Spreadsheet ki sabhi Worksheets alag Categories ke roop mein import hongi. Pehli row headers aur baaki rows records banengi. Continue?"))return;
+  const button=document.getElementById("importAllWorksheetsBtn");
+  if(button){button.disabled=true;button.textContent="Import ho raha hai...";}
+  try{
+    const response=await fetch("/api/pending/google/import-all?fileId="+encodeURIComponent(fileId),{credentials:"same-origin",cache:"no-store"});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||"Worksheets import nahi hui.");
+    const incoming=result.modules||[];
+    if(!incoming.length)throw new Error("Import ke liye koi worksheet nahi mili.");
+    const existing=new Set(modules.map(m=>m.sourceWorksheet).filter(Boolean));
+    const fresh=incoming.filter(m=>!existing.has(m.sourceWorksheet));
+    if(!fresh.length){toast("warn","In Worksheets ki Categories pehle se imported hain. Duplicate records nahi banaye gaye.");return;}
+    modules.push(...fresh);
+    if(!pendingSyncInitialized){
+      const init=await fetch("/api/pending/google/data/initialize",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({modules})});
+      const initData=await init.json();if(!init.ok)throw new Error(initData.error||"Pending Tracker initialize nahi hua.");
+      pendingSyncInitialized=true;
+    }else{
+      await persistPendingTrackerData();
+    }
+    await loadPendingTrackerData();
+    const count=fresh.reduce((n,m)=>n+m.records.length,0);
+    toast("ok",fresh.length+" Worksheets import hui; "+count+" records aaye.");
+  }catch(error){toast("err",error.message||"Import failed.");}
+  finally{if(button){button.disabled=false;button.innerHTML='<i class="fas fa-file-import"></i> Import All Worksheets';}}
 }
 async function initializePendingTracker(){
   if(!confirm("Is spreadsheet mein Pending Tracker ke naye tabs banaye jayenge. Maujooda tabs/data ko nahi badla jayega. Continue?"))return;
