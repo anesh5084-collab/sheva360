@@ -869,6 +869,10 @@ function selColor(c,el){
 function saveModule(){
   const name = document.getElementById('amName').value.trim();
   if(!name){toast('warn','Category ka naam zaroori hai');return;}
+  const sourceSpreadsheetId=document.getElementById('amSpreadsheet').value;
+  const sourceWorksheet=document.getElementById('amWorksheet').value;
+  if(sourceSpreadsheetId&&!sourceWorksheet){toast('warn','Worksheet / Tab select karein.');return;}
+  if(sourceSpreadsheetId&&!categoryImportedColumns?.length){toast('warn','Worksheet ke headers load hone dein.');return;}
   if(editingModId){
     const m = modules.find(x=>x.id===editingModId);
     m.name=name; m.desc=document.getElementById('amDesc').value.trim();
@@ -885,7 +889,7 @@ function saveModule(){
       id:'mod_'+Date.now(), name,
       desc:document.getElementById('amDesc').value.trim(),
       icon:selectedIcon, color:selectedColor,
-      columns:categoryImportedColumns?.length?categoryImportedColumns:[...DEFAULT_COLUMNS], records:[]
+      columns:categoryImportedColumns?.length?categoryImportedColumns:[...DEFAULT_COLUMNS], records:[], sourceSpreadsheetId:sourceSpreadsheetId||null, sourceWorksheet:sourceWorksheet||null
     };
     modules.push(newM);
     toast('ok',name+' category bana di gayi!');
