@@ -270,6 +270,7 @@ textarea.fc{resize:vertical;}
     </div>
 
     <div class="module-grid" id="moduleGrid"></div>
+    <div style="display:flex;justify-content:flex-end;margin:0 0 22px"><button class="btn btn-out" onclick="openCustomReport()"><i class="fas fa-file-pdf"></i> Sabhi Categories ki Report</button></div>
 
     <div class="google-connect-card">
       <div class="google-connect-info">
@@ -319,6 +320,7 @@ textarea.fc{resize:vertical;}
         <option value="solved">Solve Ho Gaya</option>
         <option value="closed">Band Kar Diya</option>
       </select>
+      <button class="btn btn-out" onclick="openCustomReport(curModuleId)"><i class="fas fa-file-pdf"></i> Is Category ki Report</button>
       <button class="btn btn-out" onclick="openColManager()" id="colMgrBtn">
         <i class="fas fa-columns"></i> Columns
       </button>
@@ -334,6 +336,18 @@ textarea.fc{resize:vertical;}
         <tbody id="modTbody"></tbody>
       </table>
     </div>
+  </div>
+</div>
+
+<!-- ══ CUSTOM REPORT MODAL ══ -->
+<div class="moverlay" id="customReportModal">
+  <div class="modal wide">
+    <div class="mhdr"><div class="mtitle"><i class="fas fa-file-pdf"></i> Custom Report</div><button class="mclose" onclick="closeM('customReportModal')"><i class="fas fa-times"></i></button></div>
+    <div class="fg"><label class="fl">Report mein Categories</label><div id="reportCategoryChoices" style="display:grid;gap:8px;max-height:180px;overflow:auto"></div></div>
+    <div class="fg"><label class="fl">Status Filter</label><select class="fc" id="reportStatus"><option value="">Sabhi Status</option><option value="pending">Pending</option><option value="progress">Chal Raha Hai</option><option value="solved">Solve Ho Gaya</option><option value="closed">Band Kar Diya</option></select></div>
+    <div class="fg"><label class="fl">Report Format</label><select class="fc" id="reportLayout"><option value="combined">Sabhi selected Categories ek hi report mein</option><option value="separate">Har Category ka alag section/page</option></select></div>
+    <div class="fg"><label class="fl">Report Title</label><input class="fc" id="reportTitle" value="SEVA360 Pending Tracker Report"/></div>
+    <div class="mftr"><button class="btn btn-out" onclick="closeM('customReportModal')">Cancel</button><button class="btn btn-gold" onclick="generateCustomReport()"><i class="fas fa-print"></i> Preview / PDF</button></div>
   </div>
 </div>
 
@@ -721,6 +735,36 @@ function quickStatus(rid){
 // ══════════════════════════════════════════
 //  ADD / EDIT MODULE
 // ══════════════════════════════════════════
+function openCustomReport(onlyId){
+  const box=document.getElementById('reportCategoryChoices');
+  box.innerHTML=modules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" '+(!onlyId||onlyId===m.id?'checked':'')+'> '+escapeReportHtml(m.name)+'</label>').join('');
+  document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
+  document.getElementById('customReportModal').classList.add('show');
+}
+function escapeReportHtml(value){
+  return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function generateCustomReport(){
+  const ids=[...document.querySelectorAll('.report-category-check:checked')].map(x=>x.value);
+  if(!ids.length){toast('warn','Kam se kam ek Category select karein.');return;}
+  const status=document.getElementById('reportStatus').value;
+  const separate=document.getElementById('reportLayout').value==='separate';
+  const title=document.getElementById('reportTitle').value.trim()||'SEVA360 Pending Tracker Report';
+  const chosen=modules.filter(m=>ids.includes(m.id));
+  const esc=escapeReportHtml;
+  const sections=chosen.map((m,index)=>{
+    const cols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
+    const records=m.records.filter(r=>!status||r.status===status);
+    const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??'')+'</td>').join('')+'<td>'+esc(({pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'}[r.status]||r.status||'Pending'))+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
+    return (separate&&index?'<div class="page-break"></div>':'')+'<section><h2>'+esc(m.name)+'</h2><p> कुल रिकॉर्ड: '+records.length+'</p><table><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th></tr></thead><tbody>'+(rows||'<tr><td colspan="'+(cols.length+3)+'">Koi record nahi mila.</td></tr>')+'</tbody></table></section>';
+  }).join('');
+  const win=window.open('','_blank');
+  if(!win){toast('err','Popup block hua. Browser mein popups allow karein.');return;}
+  win.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px Arial;color:#222}h1{font-size:22px}h2{font-size:17px;margin:20px 0 5px}p{color:#555}table{width:100%;border-collapse:collapse;margin:10px 0 22px}th,td{border:1px solid #999;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}.page-break{break-before:page}@media screen{body{padding:20px}button{padding:10px 18px;margin-bottom:16px}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>'+esc(title)+'</h1><p>Generated: '+esc(new Date().toLocaleString())+'</p>'+sections+'</body></html>');
+  win.document.close();
+  closeM('customReportModal');
+  win.focus();
+}
 function openAddModule(){
   editingModId = null;
   document.getElementById('amName').value='';
