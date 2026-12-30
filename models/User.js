@@ -42,6 +42,12 @@ const userSchema = new mongoose.Schema(
       maxlength: 20,
       default: ""
     },
+    // Spreadsheet metadata only; Pending Tracker records remain in Google Sheets.
+    pendingTrackerSheets: {
+      type: [{ fileId: { type: String, required: true }, name: { type: String, default: "" }, canEdit: { type: Boolean, default: false }, addedAt: { type: Date, default: Date.now } }],
+      default: []
+    },
+    pendingTrackerSelectedSheetId: { type: String, default: null },
     profileMessage: { type: String, trim: true, maxlength: 2000, default: "" },
     profileMessageUpdatedAt: { type: Date, default: null },
     profileThought: { type: String, trim: true, maxlength: 2000, default: "" },
