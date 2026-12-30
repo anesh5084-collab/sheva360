@@ -1046,7 +1046,7 @@ async function loadPendingTrackerData(){
 async function initializePendingTracker(){
   if(!confirm("Is spreadsheet mein Pending Tracker ke naye tabs banaye jayenge. Maujooda tabs/data ko nahi badla jayega. Continue?"))return;
   try{
-    const response=await fetch("/api/pending/google/data/initialize",{method:"POST",credentials:"same-origin"});
+    const response=await fetch("/api/pending/google/data/initialize",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({modules})});
     const data=await response.json();if(!response.ok)throw new Error(data.error||"Initialize failed");
     await loadPendingTrackerData();toast("ok","Pending Tracker Google Sheet initialize ho gayi.");
   }catch(error){toast("err",error.message);}
