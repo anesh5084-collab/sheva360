@@ -623,9 +623,13 @@ async function pendingGoogleDrive(req) {
 }
 app.get("/api/pending/google/sheets", requireAuth, async (req, res, next) => {
   try {
-    const account = await User.findById(req.user._id).select("pendingTrackerSheets pendingTrackerSelectedSheetId");
+    const account = await User.findById(req.user._id)
+      .select("pendingTrackerSheets pendingTrackerSelectedSheetId").lean();
     res.set("Cache-Control", "no-store");
-    res.json({ sheets: account?.pendingTrackerSheets || [], selectedSheetId: account?.pendingTrackerSelectedSheetId || null });
+    res.json({
+      sheets: Array.isArray(account?.pendingTrackerSheets) ? account.pendingTrackerSheets : [],
+      selectedSheetId: account?.pendingTrackerSelectedSheetId || null
+    });
   } catch (error) { next(error); }
 });
 app.post("/api/pending/google/sheets", requireAuth, async (req, res, next) => {
@@ -637,17 +641,33 @@ app.post("/api/pending/google/sheets", requireAuth, async (req, res, next) => {
     const result = await drive.files.get({ fileId, fields: "id,name,mimeType,capabilities(canEdit)", supportsAllDrives: true });
     const file = result.data;
     if (file.mimeType !== "application/vnd.google-apps.spreadsheet") return res.status(400).json({ error: "Selected file is not a Google Spreadsheet." });
-    const account = await User.findById(req.user._id);
+    const account = await User.findById(req.user._id).select("pendingTrackerSheets pendingTrackerSelectedSheetId");
     if (!account) return res.status(401).json({ error: "Account not found." });
-    const sheets = Array.isArray(account.pendingTrackerSheets) ? account.pendingTrackerSheets : [];
-    const existing = sheets.find(item => item.fileId === fileId);
-    if (!existing && sheets.length >= 20) return res.status(400).json({ error: "You can connect up to 20 spreadsheets." });
-    if (existing) { existing.name = file.name || suppliedName || existing.name; existing.canEdit = Boolean(file.capabilities?.canEdit); }
-    else sheets.push({ fileId, name: file.name || suppliedName || "Google Spreadsheet", canEdit: Boolean(file.capabilities?.canEdit), addedAt: new Date() });
-    account.pendingTrackerSheets = sheets;
-    account.pendingTrackerSelectedSheetId = fileId;
-    await account.save();
-    res.json({ success: true, sheets: account.pendingTrackerSheets, selectedSheetId: fileId });
+    const sheets = (account.pendingTrackerSheets || []).map(item => ({
+      fileId: item.fileId, name: item.name || "", canEdit: Boolean(item.canEdit), addedAt: item.addedAt || new Date()
+    }));
+    const existingIndex = sheets.findIndex(item => item.fileId === fileId);
+    const savedItem = {
+      fileId,
+      name: file.name || suppliedName || (existingIndex >= 0 ? sheets[existingIndex].name : "Google Spreadsheet"),
+      canEdit: Boolean(file.capabilities?.canEdit),
+      addedAt: existingIndex >= 0 ? sheets[existingIndex].addedAt : new Date()
+    };
+    if (existingIndex >= 0) sheets[existingIndex] = savedItem;
+    else {
+      if (sheets.length >= 20) return res.status(400).json({ error: "You can connect up to 20 spreadsheets." });
+      sheets.push(savedItem);
+    }
+    const updated = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { pendingTrackerSheets: sheets, pendingTrackerSelectedSheetId: fileId } },
+      { new: true, runValidators: true }
+    ).select("pendingTrackerSheets pendingTrackerSelectedSheetId").lean();
+    if (!updated || !(updated.pendingTrackerSheets || []).some(item => item.fileId === fileId)) {
+      return res.status(500).json({ error: "Spreadsheet metadata database mein save verify nahi ho paya. Dobara try karein." });
+    }
+    res.set("Cache-Control", "no-store");
+    res.json({ success: true, sheets: updated.pendingTrackerSheets, selectedSheetId: updated.pendingTrackerSelectedSheetId });
   } catch (error) {
     if (error.code === 404 || error.code === 403) return res.status(403).json({ error: "This Google account cannot access the selected spreadsheet. Check sharing permissions and reconnect." });
     next(error);
