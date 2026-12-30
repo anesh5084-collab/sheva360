@@ -755,7 +755,7 @@ async function openAddModule(){
   editingModId = null;
   document.getElementById('amName').value='';
   document.getElementById('amDesc').value='';
-  document.getElementById('amStatuses').value='Pending\\nChal Raha Hai\\nSolve Ho Gaya\\nBand Kar Diya';
+  document.getElementById('amStatuses').value='Pending\nChal Raha Hai\nSolve Ho Gaya\nBand Kar Diya';
   selectedIcon  = ICONS[0];
   selectedColor = COLORS[0];
   categoryImportedColumns=null;categoryHeaderCache={};
@@ -820,7 +820,7 @@ function selColor(c,el){
 function saveModule(){
   const name = document.getElementById('amName').value.trim();
   if(!name){toast('warn','Category ka naam zaroori hai');return;}
-  const statusOptions=[...new Set(document.getElementById('amStatuses').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean))];
+  const statusOptions=[...new Set(document.getElementById('amStatuses').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
   if(!statusOptions.length){toast('warn','Kam se kam ek Status likhein.');return;}
   const sourceSpreadsheetId=document.getElementById('amSpreadsheet').value;
   const sourceWorksheet=document.getElementById('amWorksheet').value;
@@ -941,7 +941,7 @@ function openAddRecord(){
   document.getElementById('recModalTitle').textContent='Nayi Entry — '+m.name;
   document.getElementById('recModuleLabel').innerHTML=`<i class="fas ${m.icon}" style="margin-right:7px;color:${m.color}"></i>${m.name}`;
   buildDynForm(m, {});
-  document.getElementById('fStatus').value=(m.statusOptions&&m.statusOptions[0])||'Pending';
+  buildStatusSelect(m,(m.statusOptions&&m.statusOptions[0])||'pending');
   document.getElementById('fNote').value='';
   document.getElementById('recModal').classList.add('show');
 }
@@ -953,7 +953,7 @@ function editRecord(rid){
   document.getElementById('recModalTitle').textContent='Entry Edit Karein — '+m.name;
   document.getElementById('recModuleLabel').innerHTML=`<i class="fas ${m.icon}" style="margin-right:7px;color:${m.color}"></i>${m.name}`;
   buildDynForm(m, r.data||{});
-  document.getElementById('fStatus').value=r.status||'pending';
+  buildStatusSelect(m,r.status);
   document.getElementById('fNote').value=r.note||'';
   document.getElementById('recModal').classList.add('show');
 }
