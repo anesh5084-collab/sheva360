@@ -719,6 +719,30 @@ async function pendingSelectedSheet(req) {
   if (!item) { const e = new Error("Pehle Google Spreadsheet select karein."); e.status = 400; throw e; }
   return { account, item, fileId };
 }
+app.get("/api/pending/google/sheet-tabs", requireAuth, async (req, res, next) => {
+  try {
+    const fileId = String(req.query.fileId || "");
+    const account = await User.findById(req.user._id).select("pendingTrackerSheets");
+    if (!account?.pendingTrackerSheets?.some(item => item.fileId === fileId)) return res.status(403).json({ error: "Spreadsheet aapke Seva360 account mein connected nahi hai." });
+    const sheets = await pendingSheetsClient(req);
+    const book = await sheets.spreadsheets.get({ spreadsheetId: fileId, fields: "sheets(properties(title))" });
+    res.set("Cache-Control", "no-store");
+    res.json({ tabs: (book.data.sheets || []).map(x => ({ title: x.properties.title })) });
+  } catch (error) { next(error); }
+});
+app.get("/api/pending/google/sheet-headers", requireAuth, async (req, res, next) => {
+  try {
+    const fileId = String(req.query.fileId || ""), tab = String(req.query.tab || "");
+    const account = await User.findById(req.user._id).select("pendingTrackerSheets");
+    if (!account?.pendingTrackerSheets?.some(item => item.fileId === fileId)) return res.status(403).json({ error: "Spreadsheet aapke Seva360 account mein connected nahi hai." });
+    if (!tab || tab.length > 200) return res.status(400).json({ error: "Worksheet select karein." });
+    const sheets = await pendingSheetsClient(req);
+    const result = await sheets.spreadsheets.values.get({ spreadsheetId: fileId, range: "'" + tab.replace(/'/g, "''") + "'!1:1" });
+    const headers = (result.data.values?.[0] || []).map(x => String(x || "").trim()).filter(Boolean);
+    res.set("Cache-Control", "no-store");
+    res.json({ headers });
+  } catch (error) { next(error); }
+});
 function pendingValidateModules(modules) {
   if (!Array.isArray(modules) || modules.length > 100) throw Object.assign(new Error("Invalid category data."), { status: 400 });
   for (const m of modules) {
