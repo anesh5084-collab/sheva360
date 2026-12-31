@@ -873,7 +873,14 @@ async function saveModule(){
   }
   closeM('addModModal'); renderHome();
   try{
-    await persistPendingTrackerData();
+    if(!pendingSyncInitialized){
+      const initResponse=await fetch("/api/pending/google/data/initialize",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({modules})});
+      const initData=await initResponse.json();
+      if(!initResponse.ok)throw new Error(initData.error||"Pending Tracker initialize nahi hua.");
+      pendingSyncInitialized=true;
+    }else{
+      await persistPendingTrackerData();
+    }
     const verifyResponse=await fetch("/api/pending/google/data",{credentials:"same-origin",cache:"no-store"});
     const verifyData=await verifyResponse.json();
     if(!verifyResponse.ok)throw new Error(verifyData.error||"Save ke baad data verify nahi hua.");
