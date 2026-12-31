@@ -728,33 +728,43 @@ let dashboardConfigs=[];
 let dashboardConfigModuleId=null;
 let dashboardConfigsLoading=false;
 let dashboardConfigsLoaded=false;
+let dashboardConfigsLoadError=null;
+let dashboardConfigsLoadPromise=Promise.resolve();
 let dashboardConfigsSaving=Promise.resolve();
-async function loadDashboardConfigs(moduleId){
-  if(dashboardConfigModuleId===moduleId&&dashboardConfigsLoaded)return;
+function loadDashboardConfigs(moduleId){
+  if(dashboardConfigModuleId===moduleId&&dashboardConfigsLoaded)return Promise.resolve();
   dashboardConfigModuleId=moduleId;
-  dashboardConfigsLoading=true;dashboardConfigsLoaded=false;dashboardConfigs=[];
-  try{
-    const response=await fetch('/api/pending/dashboard-configs?moduleId='+encodeURIComponent(moduleId),{credentials:'same-origin',cache:'no-store'});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||'Dashboard settings load nahi hui.');
-    dashboardConfigs=Array.isArray(data.configs)?data.configs:[];
-    if(!dashboardConfigs.length){
-      const legacyKey='seva360_pending_dashboard_v1_'+String(moduleId||'');
-      try{
-        const legacy=JSON.parse(localStorage.getItem(legacyKey)||'[]');
-        if(Array.isArray(legacy)&&legacy.length){
-          dashboardConfigs=legacy.filter(x=>x&&typeof x.columnId==='string'&&typeof x.metric==='string'&&typeof x.title==='string');
-          if(dashboardConfigs.length){
-            dashboardConfigModuleId=moduleId;
-            await saveDashboardConfigs();
-            localStorage.removeItem(legacyKey);
+  dashboardConfigsLoading=true;dashboardConfigsLoaded=false;dashboardConfigsLoadError=null;dashboardConfigs=[];
+  dashboardConfigsLoadPromise=(async()=>{
+    try{
+      const response=await fetch('/api/pending/dashboard-configs?moduleId='+encodeURIComponent(moduleId),{credentials:'same-origin',cache:'no-store'});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Dashboard settings load nahi hui.');
+      dashboardConfigs=Array.isArray(data.configs)?data.configs:[];
+      if(!dashboardConfigs.length){
+        const legacyKey='seva360_pending_dashboard_v1_'+String(moduleId||'');
+        try{
+          const legacy=JSON.parse(localStorage.getItem(legacyKey)||'[]');
+          if(Array.isArray(legacy)&&legacy.length){
+            dashboardConfigs=legacy.filter(x=>x&&typeof x.columnId==='string'&&typeof x.metric==='string'&&typeof x.title==='string');
+            if(dashboardConfigs.length){
+              dashboardConfigModuleId=moduleId;
+              await saveDashboardConfigs();
+              localStorage.removeItem(legacyKey);
+            }
           }
-        }
-      }catch(migrationError){toast('warn','Purane Dashboard boxes ko account mein transfer nahi kar paye: '+migrationError.message);}
+        }catch(migrationError){toast('warn','Purane Dashboard boxes ko account mein transfer nahi kar paye: '+migrationError.message);}
+      }
+      dashboardConfigsLoaded=true;
+    }catch(error){
+      dashboardConfigs=[];dashboardConfigsLoadError=error;
+      toast('err','Dashboard settings load nahi hui: '+error.message);
+    }finally{
+      dashboardConfigsLoading=false;
+      if(curModuleId===moduleId)renderCustomDashboard();
     }
-    dashboardConfigsLoaded=true;
-  }catch(error){dashboardConfigs=[];toast('err','Dashboard settings load nahi hui: '+error.message);}
-  finally{dashboardConfigsLoading=false;if(curModuleId===moduleId)renderCustomDashboard();}
+  })();
+  return dashboardConfigsLoadPromise;
 }
 function saveDashboardConfigs(){
   if(!dashboardConfigModuleId)return Promise.reject(new Error('Dashboard category missing.'));
@@ -774,8 +784,13 @@ function getDashboardColumns(m){
 function getDashboardRawValue(record,column){
   return String(column.id==='__status__'?(record.status??''):(record.data?.[column.id]??'')).trim();
 }
-function openDashboardColumnPopup(){
+async function openDashboardColumnPopup(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  if(dashboardConfigsLoading)await dashboardConfigsLoadPromise;
+  if(!dashboardConfigsLoaded){
+    toast('err','Dashboard settings load nahi ho pa rahi. Page refresh karke dobara koshish karein. '+(dashboardConfigsLoadError?.message||''));
+    return;
+  }
   const picker=document.getElementById('dashboardColumnPicker');
   if(!picker)return;
   const columns=getDashboardColumns(m);
