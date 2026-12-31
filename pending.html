@@ -788,7 +788,7 @@ async function openDashboardColumnPopup(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
   if(dashboardConfigsLoading)await dashboardConfigsLoadPromise;
   if(!dashboardConfigsLoaded){
-    toast('err','Dashboard settings load nahi ho pa rahi. Page refresh karke dobara koshish karein. '+(dashboardConfigsLoadError?.message||''));
+    toast('err','Dashboard load error: '+(dashboardConfigsLoadError?.message||'Unknown error')+' (API /api/pending/dashboard-configs).');
     return;
   }
   const picker=document.getElementById('dashboardColumnPicker');
