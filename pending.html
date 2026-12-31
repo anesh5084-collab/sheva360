@@ -337,14 +337,6 @@ textarea.fc{resize:vertical;}
       </div>
     </div>
 
-    <!-- Stats -->
-    <div class="mod-stats">
-      <div class="ms"><div class="ms-num" id="ms-total">0</div><div class="ms-lbl">Kul Records</div></div>
-      <div class="ms"><div class="ms-num" style="color:#e74c3c" id="ms-pending">0</div><div class="ms-lbl">Pending</div></div>
-      <div class="ms"><div class="ms-num" style="color:var(--accent)" id="ms-progress">0</div><div class="ms-lbl">Chal Raha</div></div>
-      <div class="ms"><div class="ms-num" style="color:#2ecc71" id="ms-solved">0</div><div class="ms-lbl">Solve/Band</div></div>
-    </div>
-
     <!-- Custom dashboard: group records by any Google Sheet column -->
     <section class="custom-dashboard" id="customDashboard">
       <div class="dashboard-heading">
@@ -354,7 +346,6 @@ textarea.fc{resize:vertical;}
           <button type="button" class="btn btn-out dashboard-add-icon" id="addDashboardColumnBtn" onclick="openDashboardColumnPopup()" title="Dashboard mein column jodein" aria-label="Dashboard mein column jodein"><i class="fas fa-plus"></i></button>
         </div>
       </div>
-      <div class="dashboard-summary" id="dashboardSummary"></div>
       <div class="dashboard-results" id="dashboardResults"><div class="dashboard-empty">Dashboard ke liye column chunein.</div></div>
     </section>
 
@@ -841,12 +832,10 @@ function renderCustomDashboard(moduleOverride,recordsOverride){
   const m=moduleOverride||modules.find(x=>x.id===curModuleId);
   if(!m)return;
   const records=recordsOverride||getModuleFilteredRecords(m);
-  const summary=document.getElementById('dashboardSummary');
   const results=document.getElementById('dashboardResults');
-  if(!summary||!results)return;
+  if(!results)return;
   const columns=getDashboardColumns(m);
   dashboardConfigs=dashboardConfigs.filter(cfg=>columns.some(c=>c.id===cfg.columnId));
-  summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
   if(!dashboardConfigs.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar custom dashboard box banayein.</div>';return;}
   results.innerHTML='<div class="dashboard-column-cards">'+dashboardConfigs.map(cfg=>{
     const col=columns.find(c=>c.id===cfg.columnId);
