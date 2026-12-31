@@ -654,29 +654,36 @@ function onModuleFieldChange(){
   value.disabled=!col;
   renderModuleTable();
 }
+function getModuleFilteredRecords(m){
+  if(!m)return [];
+  if(curModuleId!==m.id)return [...(m.records||[])];
+  const q=(document.getElementById('modSearch')?.value||'').trim().toLowerCase();
+  const fieldFilter=document.getElementById('modFieldFilter');
+  const valueFilter=document.getElementById('modValueFilter');
+  const selectedCol=getModuleFilterColumns(m).find(c=>c.id===fieldFilter?.value);
+  const selectedValue=valueFilter?.value||'';
+  return (m.records||[]).filter(r=>{
+    const fieldValue=selectedCol?String(selectedCol.id==='__status__'?(r.status??''):(r.data?.[selectedCol.id]??'')).trim():'';
+    const matchesFilter=!selectedCol||!selectedValue||fieldValue===selectedValue;
+    const searchable=[r.status,r.note,...Object.values(r.data||{})].join(' ').toLowerCase();
+    return matchesFilter&&(!q||searchable.includes(q));
+  });
+}
 function renderModuleTable(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
-  const q=document.getElementById('modSearch').value.trim().toLowerCase();
   const fieldFilter=document.getElementById('modFieldFilter'),valueFilter=document.getElementById('modValueFilter');
-  const filterColumns=getModuleFilterColumns(m);
-  const selectedCol=filterColumns.find(c=>c.id===fieldFilter.value);
+  const selectedCol=getModuleFilterColumns(m).find(c=>c.id===fieldFilter.value);
   if(!selectedCol){
     fieldFilter.value='';
     valueFilter.innerHTML='<option value="">Pehle Header Chunein</option>';
     valueFilter.value='';
     valueFilter.disabled=true;
   }
-  const selectedValue=valueFilter.value;
   const hasStatus=moduleHasStatus(m);
   const statuses=m.statusOptions||[];
   ['ms-pending','ms-progress','ms-solved'].forEach(id=>{document.getElementById(id).parentElement.style.display=hasStatus?'':'none';});
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
-  const recs=m.records.filter(r=>{
-    const fieldValue=selectedCol?String(selectedCol.id==='__status__'?(r.status??''):(r.data?.[selectedCol.id]??'')).trim():'';
-    const matchesFilter=!selectedCol||!selectedValue||fieldValue===selectedValue;
-    const searchable=[r.status,r.note,...Object.values(r.data||{})].join(' ').toLowerCase();
-    return matchesFilter&&(!q||searchable.includes(q));
-  });
+  const recs=getModuleFilteredRecords(m);
   document.getElementById('ms-total').textContent=recs.length;
   ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{
     const stat=statuses[i]||'';
@@ -702,7 +709,9 @@ async function quickStatus(rid){
 // ══════════════════════════════════════════
 //  ADD / EDIT MODULE
 // ══════════════════════════════════════════
+let reportOnlyModuleId=null;
 function openCustomReport(onlyId){
+  reportOnlyModuleId=onlyId||null;
   const box=document.getElementById('reportCategoryChoices');
   box.innerHTML=modules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" '+(!onlyId||onlyId===m.id?'checked':'')+'> '+escapeReportHtml(m.name)+'</label>').join('');
   document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
@@ -723,7 +732,8 @@ function generateCustomReport(){
   const esc=escapeReportHtml;
   const sections=chosen.map((m,index)=>{
     const cols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
-    const records=m.records.filter(r=>!status||r.status===status);
+    const baseRecords=reportOnlyModuleId===m.id?getModuleFilteredRecords(m):[...(m.records||[])];
+    const records=baseRecords.filter(r=>!status||String(r.status||'')===status);
     const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??'')+'</td>').join('')+'<td>'+esc(({pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'}[r.status]||r.status||'Pending'))+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
     return (separate&&index?'<div class="page-break"></div>':'')+'<section><h2>'+esc(m.name)+'</h2><p> कुल रिकॉर्ड: '+records.length+'</p><table><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th></tr></thead><tbody>'+(rows||'<tr><td colspan="'+(cols.length+3)+'">Koi record nahi mila.</td></tr>')+'</tbody></table></section>';
   }).join('');
@@ -743,7 +753,8 @@ function downloadWordReport(){
   const esc=escapeReportHtml;
   const sections=modules.filter(m=>ids.includes(m.id)).map((m,index)=>{
     const cols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
-    const records=m.records.filter(r=>!status||r.status===status);
+    const baseRecords=reportOnlyModuleId===m.id?getModuleFilteredRecords(m):[...(m.records||[])];
+    const records=baseRecords.filter(r=>!status||String(r.status||'')===status);
     const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??'')+'</td>').join('')+'<td>'+esc(({pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'}[r.status]||r.status||'Pending'))+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
     return (separate&&index?'<br clear="all" style="mso-special-character:line-break;page-break-before:always">':'')+'<h2>'+esc(m.name)+'</h2><p>Total Records: '+records.length+'</p><table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><tr style="background:#eeeeee"><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th></tr>'+(rows||'<tr><td colspan="'+(cols.length+3)+'">Koi record nahi mila.</td></tr>')+'</table>';
   }).join('');
