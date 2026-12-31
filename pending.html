@@ -951,8 +951,6 @@ function openCustomReport(onlyId){
   const box=document.getElementById('reportCategoryChoices');
   const reportModules=onlyId?modules.filter(m=>m.id===onlyId):modules;
   box.innerHTML=reportModules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" checked> '+escapeReportHtml(m.name)+'</label>').join('');
-  const columnBox=document.getElementById('reportColumnChoices');
-  columnBox.innerHTML=reportModules.map(m=>'<div style="grid-column:1/-1;font-weight:700;color:var(--gold);margin-top:4px">'+escapeReportHtml(m.name)+'</div>'+m.columns.filter(c=>c.type!=='status').map(c=>'<label style="display:flex;gap:7px;align-items:center;min-width:0"><input type="checkbox" class="report-column-check" data-module="'+escapeReportHtml(m.id)+'" value="'+escapeReportHtml(c.id)+'" checked><span style="overflow-wrap:anywhere">'+escapeReportHtml(c.name)+'</span></label>').join('')).join('');
   renderReportValueFilters(reportModules);
   document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
   const reportStatuses=[...new Set(reportModules.flatMap(m=>m.statusOptions||['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya']))];
