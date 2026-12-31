@@ -747,6 +747,20 @@ async function loadDashboardConfigs(moduleId){
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'Dashboard settings load nahi hui.');
     dashboardConfigs=Array.isArray(data.configs)?data.configs:[];
+    if(!dashboardConfigs.length){
+      const legacyKey='seva360_pending_dashboard_v1_'+String(moduleId||'');
+      try{
+        const legacy=JSON.parse(localStorage.getItem(legacyKey)||'[]');
+        if(Array.isArray(legacy)&&legacy.length){
+          dashboardConfigs=legacy.filter(x=>x&&typeof x.columnId==='string'&&typeof x.metric==='string'&&typeof x.title==='string');
+          if(dashboardConfigs.length){
+            dashboardConfigModuleId=moduleId;
+            await saveDashboardConfigs();
+            localStorage.removeItem(legacyKey);
+          }
+        }
+      }catch(migrationError){toast('warn','Purane Dashboard boxes ko account mein transfer nahi kar paye: '+migrationError.message);}
+    }
     dashboardConfigsLoaded=true;
   }catch(error){dashboardConfigs=[];toast('err','Dashboard settings load nahi hui: '+error.message);}
   finally{dashboardConfigsLoading=false;if(curModuleId===moduleId)renderCustomDashboard();}
