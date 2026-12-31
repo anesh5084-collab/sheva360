@@ -361,9 +361,11 @@ textarea.fc{resize:vertical;}
     <div class="moverlay" id="dashboardColumnModal">
       <div class="modal">
         <div class="mhdr"><div class="mtitle"><i class="fas fa-chart-bar"></i> Dashboard Columns</div><button class="mclose" onclick="closeM('dashboardColumnModal')"><i class="fas fa-times"></i></button></div>
-        <div class="fg"><label class="fl">Google Sheet Column Chunein</label><select class="fc" id="dashboardColumnPicker"><option value="">Column chunein</option></select></div>
-        <div class="fg"><label class="fl">Chune Hue Columns</label><div id="dashboardSelectedColumns" style="display:grid;gap:7px"></div></div>
-        <div class="mftr"><button class="btn btn-out" onclick="closeM('dashboardColumnModal')">Band Karein</button><button class="btn btn-gold" onclick="confirmDashboardColumn()"><i class="fas fa-plus"></i> Add Column</button></div>
+        <div class="fg"><label class="fl">Google Sheet Header</label><select class="fc" id="dashboardColumnPicker" onchange="onDashboardColumnPicked()"><option value="">Column chunein</option></select></div>
+        <div class="fg"><label class="fl">Custom Option</label><select class="fc" id="dashboardMetricType" onchange="onDashboardMetricTypeChanged()"><option value="filter">Filter</option><option value="sum">Sum</option><option value="count">Count</option><option value="average">Average</option><option value="unique">Unique</option></select></div>
+        <div class="fg" id="dashboardFilterValueWrap"><label class="fl">Filter Value</label><select class="fc" id="dashboardFilterValue"><option value="">Value chunein</option></select></div>
+        <div class="fg"><label class="fl">Dashboard Box Name</label><input class="fc" id="dashboardBoxTitle" placeholder="Jaise: District Datia Wise Report"/></div>
+        <div class="mftr"><button class="btn btn-out" onclick="closeM('dashboardColumnModal')">Cancel</button><button class="btn btn-gold" onclick="confirmDashboardColumn()"><i class="fas fa-plus"></i> Add Dashboard Box</button></div>
       </div>
     </div>
 
@@ -729,40 +731,59 @@ function getModuleFilteredRecords(m){
     return matchesFilter&&(!q||searchable.includes(q));
   });
 }
-let dashboardSelectedColumnIds=[];
+let dashboardConfigs=[];
 function getDashboardColumns(m){
   return [...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
+}
+function getDashboardRawValue(record,column){
+  return String(column.id==='__status__'?(record.status??''):(record.data?.[column.id]??'')).trim();
 }
 function openDashboardColumnPopup(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
   const picker=document.getElementById('dashboardColumnPicker');
   if(!picker)return;
   const columns=getDashboardColumns(m);
-  picker.innerHTML='<option value="">Column chunein</option>'+columns.filter(c=>!dashboardSelectedColumnIds.includes(c.id)).map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
-  renderDashboardSelectedColumns(m);
+  picker.innerHTML='<option value="">Column chunein</option>'+columns.map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
+  document.getElementById('dashboardMetricType').value='filter';
+  document.getElementById('dashboardBoxTitle').value='';
+  onDashboardColumnPicked();
   document.getElementById('dashboardColumnModal').classList.add('show');
 }
-function renderDashboardSelectedColumns(m){
-  const box=document.getElementById('dashboardSelectedColumns');if(!box)return;
-  const columns=getDashboardColumns(m);
-  box.innerHTML=dashboardSelectedColumnIds.length?dashboardSelectedColumnIds.map(id=>{
-    const col=columns.find(c=>c.id===id);if(!col)return '';
-    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border:1px solid var(--border);border-radius:8px"><span>'+escapeReportHtml(col.name)+'</span><button type="button" class="btn btn-out" onclick="removeDashboardSelectedColumn('+JSON.stringify(id)+')" aria-label="Column hatayein"><i class="fas fa-times"></i></button></div>';
-  }).join(''):'<div class="dashboard-empty">Abhi koi column select nahi hai.</div>';
+function onDashboardColumnPicked(){
+  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  const id=document.getElementById('dashboardColumnPicker')?.value;
+  const column=getDashboardColumns(m).find(c=>c.id===id);
+  const valueSelect=document.getElementById('dashboardFilterValue');
+  if(!valueSelect)return;
+  const values=column?[...new Set((m.records||[]).map(r=>getDashboardRawValue(r,column)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'})):[];
+  valueSelect.innerHTML='<option value="">Value chunein</option>'+values.map(v=>'<option value="'+escapeReportHtml(v)+'">'+escapeReportHtml(v)+'</option>').join('');
+  onDashboardMetricTypeChanged();
+}
+function onDashboardMetricTypeChanged(){
+  const type=document.getElementById('dashboardMetricType')?.value;
+  const wrap=document.getElementById('dashboardFilterValueWrap');
+  if(wrap)wrap.style.display=type==='filter'?'':'none';
 }
 function confirmDashboardColumn(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
-  const picker=document.getElementById('dashboardColumnPicker');
-  const id=picker?.value;
-  if(!id){toast('warn','Pehle ek column chunein.');return;}
-  if(!dashboardSelectedColumnIds.includes(id))dashboardSelectedColumnIds.push(id);
+  const columnId=document.getElementById('dashboardColumnPicker')?.value;
+  const metric=document.getElementById('dashboardMetricType')?.value;
+  const title=document.getElementById('dashboardBoxTitle')?.value.trim();
+  const filterValue=document.getElementById('dashboardFilterValue')?.value||'';
+  const column=getDashboardColumns(m).find(c=>c.id===columnId);
+  if(!column){toast('warn','Google Sheet ka Header chunein.');return;}
+  if(metric==='filter'&&!filterValue){toast('warn','Filter ke liye Value bhi chunein.');return;}
+  if(!title){toast('warn','Dashboard Box ka naam likhein.');return;}
+  if(['sum','average'].includes(metric)){
+    const vals=(m.records||[]).map(r=>getDashboardRawValue(r,column)).filter(v=>v!==''&&Number.isFinite(Number(v)));
+    if(!vals.length){toast('warn','Is column mein numeric data nahi mila.');return;}
+  }
+  dashboardConfigs.push({id:'dbx_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),columnId,metric,title,filterValue});
   closeM('dashboardColumnModal');
   renderCustomDashboard();
 }
-function removeDashboardSelectedColumn(id){
-  dashboardSelectedColumnIds=dashboardSelectedColumnIds.filter(x=>x!==id);
-  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
-  openDashboardColumnPopup();
+function removeDashboardBox(id){
+  dashboardConfigs=dashboardConfigs.filter(x=>x.id!==id);
   renderCustomDashboard();
 }
 function renderCustomDashboard(moduleOverride,recordsOverride){
@@ -771,36 +792,39 @@ function renderCustomDashboard(moduleOverride,recordsOverride){
   const records=recordsOverride||getModuleFilteredRecords(m);
   const summary=document.getElementById('dashboardSummary');
   const results=document.getElementById('dashboardResults');
-  const addButton=document.getElementById('addDashboardColumnBtn');
   if(!summary||!results)return;
   const columns=getDashboardColumns(m);
-  dashboardSelectedColumnIds=dashboardSelectedColumnIds.filter(id=>columns.some(c=>c.id===id));
-  if(addButton)addButton.disabled=dashboardSelectedColumnIds.length>=columns.length;
-  const chosen=dashboardSelectedColumnIds.map(id=>columns.find(c=>c.id===id)).filter(Boolean);
+  dashboardConfigs=dashboardConfigs.filter(cfg=>columns.some(c=>c.id===cfg.columnId));
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
-  if(!chosen.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar dashboard ke liye column chunein.</div>';return;}
-  results.innerHTML='<div class="dashboard-column-cards">'+chosen.map(col=>{
-    const counts=new Map();let blank=0,filled=0;
-    records.forEach(record=>{
-      const raw=col.id==='__status__'?(record.status??''):(record.data?.[col.id]??'');
-      const value=String(raw).trim();
-      if(!value){blank++;return;}
-      filled++;counts.set(value,(counts.get(value)||0)+1);
-    });
-    const unique=counts.size;
-    const numericValues=[...counts.keys()].map(v=>Number(v)).filter(v=>Number.isFinite(v));
-    const numericOnly=filled>0&&numericValues.length===filled;
-    const numericSum=numericOnly?numericValues.reduce((sum,v)=>sum+v,0):null;
-    const numericAvg=numericOnly?numericSum/filled:null;
+  if(!dashboardConfigs.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar custom dashboard box banayein.</div>';return;}
+  results.innerHTML='<div class="dashboard-column-cards">'+dashboardConfigs.map(cfg=>{
+    const col=columns.find(c=>c.id===cfg.columnId);
+    if(!col)return '';
+    const values=records.map(r=>getDashboardRawValue(r,col));
+    const nonblank=values.filter(v=>v!=='');
+    let metricValue='0',detail='';
+    if(cfg.metric==='filter'){
+      const matched=values.filter(v=>v.toLocaleLowerCase()===cfg.filterValue.toLocaleLowerCase()).length;
+      metricValue=String(matched);
+      detail=matched+' records · '+((matched/Math.max(1,records.length))*100).toFixed(1)+'%';
+    }else if(cfg.metric==='count'){
+      metricValue=String(nonblank.length);
+      detail='Non-empty records';
+    }else if(cfg.metric==='unique'){
+      metricValue=String(new Set(nonblank).size);
+      detail='Unique values';
+    }else{
+      const nums=nonblank.map(v=>Number(v)).filter(v=>Number.isFinite(v));
+      const total=nums.reduce((sum,v)=>sum+v,0);
+      metricValue=(cfg.metric==='sum'?total:nums.length?total/nums.length:0).toLocaleString('en-IN',{maximumFractionDigits:2});
+      detail=cfg.metric==='sum'?'Sum of numeric values':'Average of numeric values';
+    }
+    const opLabel={filter:'FILTER',sum:'SUM',count:'COUNT',average:'AVERAGE',unique:'UNIQUE'}[cfg.metric]||cfg.metric.toUpperCase();
     return '<section class="dashboard-column-card">'+
-      '<div class="dashboard-column-card-head"><div class="dashboard-column-card-title">'+escapeReportHtml(col.name)+'</div></div>'+
-      '<div class="dashboard-numeric-grid">'+
-        '<div class="dashboard-numeric-item"><strong>'+records.length+'</strong><span>Total Records</span></div>'+
-        '<div class="dashboard-numeric-item"><strong>'+filled+'</strong><span>Filled</span></div>'+
-        '<div class="dashboard-numeric-item"><strong>'+blank+'</strong><span>Blank</span></div>'+
-        '<div class="dashboard-numeric-item"><strong>'+unique+'</strong><span>Unique Values</span></div>'+
-        (numericOnly?'<div class="dashboard-numeric-item"><strong>'+numericSum.toLocaleString('en-IN',{maximumFractionDigits:2})+'</strong><span>Sum</span></div><div class="dashboard-numeric-item"><strong>'+numericAvg.toLocaleString('en-IN',{maximumFractionDigits:2})+'</strong><span>Average</span></div>':'')+
-      '</div></section>';
+      '<div class="dashboard-column-card-head"><div><div class="dashboard-column-card-title">'+escapeReportHtml(cfg.title)+'</div><div class="dashboard-column-card-meta">'+escapeReportHtml(col.name)+' · '+opLabel+(cfg.metric==='filter'?' · '+escapeReportHtml(cfg.filterValue):'')+'</div></div>'+
+      '<button type="button" class="btn btn-out" onclick="removeDashboardBox('+JSON.stringify(cfg.id)+')" title="Box hatayein" aria-label="Box hatayein"><i class="fas fa-times"></i></button></div>'+
+      '<div class="dashboard-numeric-grid"><div class="dashboard-numeric-item"><strong>'+metricValue+'</strong><span>'+opLabel+'</span></div><div class="dashboard-numeric-item"><strong>'+records.length+'</strong><span>Filtered Records</span></div></div>'+
+      '<div class="dashboard-column-card-meta" style="margin-top:8px">'+escapeReportHtml(detail)+'</div></section>';
   }).join('')+'</div>';
 }
 function renderModuleTable(){
