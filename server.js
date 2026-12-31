@@ -799,9 +799,11 @@ app.get("/api/pending/google/data", requireAuth, async (req, res, next) => {
     res.set("Cache-Control", "no-store");
     if (!metaProp) return res.json({ initialized: false, existingTabs: props.map(x => x.title) });
     const metaRes = await sheets.spreadsheets.values.get({ spreadsheetId: fileId, range: "'" + PENDING_META_TAB + "'!A1" });
+    const rawMeta = String(metaRes.data.values?.[0]?.[0] || "").trim();
+    if (!rawMeta) return res.json({ initialized:false, metadataEmpty:true, existingTabs:props.map(x=>x.title) });
     let meta;
-    try { meta = JSON.parse(metaRes.data.values?.[0]?.[0] || ""); } catch (_) { throw Object.assign(new Error("Pending Tracker metadata is unreadable. Sheet was not changed."), { status: 409 }); }
-    if (!meta || meta.version !== 1 || !Array.isArray(meta.modules)) throw Object.assign(new Error("Pending Tracker metadata format is unsupported."), { status: 409 });
+    try { meta = JSON.parse(rawMeta); } catch (_) { throw Object.assign(new Error("Pending Tracker metadata mein invalid JSON hai. Data safe rakha gaya hai; repair required."), { status: 409 }); }
+    if (!meta || meta.version !== 1 || !Array.isArray(meta.modules)) throw Object.assign(new Error("Pending Tracker metadata format unsupported hai. Data safe rakha gaya hai."), { status: 409 });
     const modules = [];
     for (const item of meta.modules) {
       const tab = props.find(x => x.title === item.tab);
@@ -850,8 +852,8 @@ app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, ne
     const requests = existingMetaTab ? [] : [{ addSheet: { properties: { title: PENDING_META_TAB, hidden: true } } }];
     for (const m of modules) {
       m.tab = pendingSheetTabName(m.id);
-      if (props.some(x => x.title === m.tab)) return res.status(409).json({ error: "Sheet tab " + m.tab + " pehle se maujood hai. Existing data safe hai; doosri spreadsheet select karein." });
-      requests.push({ addSheet: { properties: { title: m.tab } } });
+      const existingTab = props.find(x => x.title === m.tab);
+      if (!existingTab) requests.push({ addSheet: { properties: { title: m.tab } } });
     }
     await sheets.spreadsheets.batchUpdate({ spreadsheetId: fileId, requestBody: { requests } });
     const value = JSON.stringify({ version: 1, modules });
