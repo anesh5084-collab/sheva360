@@ -740,10 +740,8 @@ function confirmDashboardColumn(){
   const id=picker?.value;
   if(!id){toast('warn','Pehle ek column chunein.');return;}
   if(!dashboardSelectedColumnIds.includes(id))dashboardSelectedColumnIds.push(id);
-  openDashboardColumnPopup();
+  closeM('dashboardColumnModal');
   renderCustomDashboard();
-  const updatedPicker=document.getElementById('dashboardColumnPicker');
-  if(updatedPicker)updatedPicker.value='';
 }
 function removeDashboardSelectedColumn(id){
   dashboardSelectedColumnIds=dashboardSelectedColumnIds.filter(x=>x!==id);
