@@ -688,12 +688,15 @@ function renderModuleTable(){
   if(!recs.length){tbody.innerHTML='<tr><td colspan="'+(dataCols.length+(hasStatus?4:3))+'" class="empty-row">Koi record nahi mila.</td></tr>';return;}
   tbody.innerHTML=recs.map((r,i)=>'<tr><td style="color:var(--muted);font-size:12px">'+(i+1)+'</td>'+dataCols.map(c=>'<td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+escapeReportHtml(r.data?.[c.id]??'')+'">'+escapeReportHtml(r.data?.[c.id]||'—')+'</td>').join('')+(hasStatus?'<td><span class="sbadge '+statusClass(m,r.status)+'" '+(role==='admin'||role==='sho'||role==='hcm'?'style="cursor:pointer" onclick="quickStatus('+JSON.stringify(r.id)+')"':'')+'>'+escapeReportHtml(r.status||'—')+'</span></td>':'')+'<td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)">'+escapeReportHtml(r.note||'—')+'</td><td><div class="row-acts"><button class="ra ra-view" onclick="viewRecord('+JSON.stringify(r.id)+')" title="Dekhein"><i class="fas fa-eye"></i></button>'+(role==='admin'||role==='sho'||role==='hcm'?'<button class="ra ra-edit" onclick="editRecord('+JSON.stringify(r.id)+')" title="Edit"><i class="fas fa-pen"></i></button><button class="ra ra-del" onclick="delRecord('+JSON.stringify(r.id)+')" title="Delete"><i class="fas fa-trash"></i></button>':'')+'</div></td></tr>').join('');
 }
-function quickStatus(rid){
+async function quickStatus(rid){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
   const r=m.records.find(x=>x.id===rid);if(!r)return;
+  const previousStatus=r.status;
   const options=m.statusOptions&&m.statusOptions.length?m.statusOptions:['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya'];
   r.status=options[(options.indexOf(r.status)+1)%options.length];
-  renderModuleTable();toast('ok','Status → '+r.status);persistPendingTrackerData();
+  renderModuleTable();
+  try{await persistPendingTrackerData();toast('ok','Status Google Sheet me save ho gaya: '+r.status);}
+  catch(error){r.status=previousStatus;renderModuleTable();toast('err','Status save nahi hua; purana status restore kar diya. '+error.message);}
 }
 
 // ══════════════════════════════════════════
@@ -982,12 +985,20 @@ function removeCol(cid){
   renderColList();
 }
 
-function saveColumns(){
+async function saveColumns(){
   const m=modules.find(x=>x.id===curModuleId); if(!m)return;
+  const previousColumns=m.columns;
   m.columns=tempColumns;
-  closeM('colModal');
   renderModuleTable();
-  toast('ok','Columns save ho gaye!'); persistPendingTrackerData();
+  try{
+    await persistPendingTrackerData();
+    closeM('colModal');
+    toast('ok','Columns Google Sheet me save ho gaye.');
+  }catch(error){
+    m.columns=previousColumns;
+    renderModuleTable();
+    toast('err','Columns save nahi hue; purani columns restore kar di. '+error.message);
+  }
 }
 
 // ══════════════════════════════════════════
@@ -1058,7 +1069,7 @@ function fieldHtml(col,val){
   return `<div class="fg"><label class="fl">${col.name} ${req}</label>${input}</div>`;
 }
 
-function saveRecord(){
+async function saveRecord(){
   const m=modules.find(x=>x.id===curModuleId); if(!m)return;
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
   const data={};
@@ -1070,27 +1081,48 @@ function saveRecord(){
     data[col.id]=v;
   }
   const status=document.getElementById('fStatus').value;
-  const note  =document.getElementById('fNote').value.trim();
+  const note=document.getElementById('fNote').value.trim();
+  let previousRecord=null, createdRecord=null;
   if(editingRecId){
     const r=m.records.find(x=>x.id===editingRecId);
-    r.data=data; r.status=status; r.note=note;
-    toast('ok','Record update ho gaya');
-  } else {
-    m.records.push({id:nextRecId++, status, data, note, createdAt:new Date().toISOString()});
-    toast('ok','Nayi entry add ho gayi');
+    if(!r)return;
+    previousRecord={...r,data:{...(r.data||{})}};
+    r.data=data;r.status=status;r.note=note;
+  }else{
+    createdRecord={id:nextRecId++,status,data,note,createdAt:new Date().toISOString()};
+    m.records.push(createdRecord);
   }
-  closeM('recModal');
-  renderModuleTable();
-  renderHome();
-  persistPendingTrackerData();
+  renderModuleTable();renderHome();
+  try{
+    await persistPendingTrackerData();
+    closeM('recModal');
+    toast('ok',editingRecId?'Record Google Sheet me update ho gaya.':'Nayi entry Google Sheet me save ho gayi.');
+  }catch(error){
+    if(editingRecId){
+      const index=m.records.findIndex(x=>x.id===editingRecId);
+      if(index>=0)m.records[index]=previousRecord;
+    }else{
+      m.records=m.records.filter(x=>x!==createdRecord);
+      nextRecId=Math.max(1,nextRecId-1);
+    }
+    renderModuleTable();renderHome();
+    toast('err','Record save nahi hua; purana data restore kar diya. '+error.message);
+  }
 }
-
-function delRecord(rid){
+async function delRecord(rid){
   const m=modules.find(x=>x.id===curModuleId); if(!m)return;
   if(!confirm('Is record ko delete karein?'))return;
+  const previousRecords=m.records;
   m.records=m.records.filter(x=>x.id!==rid);
-  renderModuleTable(); renderHome();
-  toast('warn','Record delete ho gaya'); persistPendingTrackerData();
+  renderModuleTable();renderHome();
+  try{
+    await persistPendingTrackerData();
+    toast('ok','Record Google Sheet se delete ho gaya.');
+  }catch(error){
+    m.records=previousRecords;
+    renderModuleTable();renderHome();
+    toast('err','Record delete nahi hua; record restore kar diya. '+error.message);
+  }
 }
 
 // ══════════════════════════════════════════
@@ -1145,6 +1177,7 @@ document.querySelectorAll('.moverlay').forEach(o=>
 
 
 let pendingSyncInitialized=false;
+let pendingSyncRevision=0;
 let pendingSyncBusy=false;
 async function loadPendingTrackerData(){
   if(!pendingConnectedSheets.length){pendingSyncInitialized=false;return;}
@@ -1153,6 +1186,7 @@ async function loadPendingTrackerData(){
   if(!response.ok)throw new Error(data.error||"Pending Tracker data load nahi hua.");
   if(!data.initialized){
     pendingSyncInitialized=false;
+    pendingSyncRevision=Number(data.revision)||0;
     const result=document.getElementById("googlePickerResult");
     if(result)result.textContent="Is Sheet mein Pending Tracker setup nahi hai. Initialize karne par naye PT_ tabs banenge; maujooda tabs safe rahenge.";
     const button=document.getElementById("pendingInitializeBtn");
@@ -1160,6 +1194,7 @@ async function loadPendingTrackerData(){
     return;
   }
   pendingSyncInitialized=true;
+  pendingSyncRevision=Number(data.revision)||0;
   const button=document.getElementById("pendingInitializeBtn");
   if(button)button.style.display="none";
   modules=(data.modules||[]).map(m=>{
@@ -1221,11 +1256,12 @@ let pendingSyncAgain=false;
 let pendingSyncPromise=Promise.resolve();
 async function persistPendingTrackerData(){
   if(!pendingSyncInitialized)throw new Error("Google Sheet sync abhi initialize nahi hai.");
-  const payload=JSON.stringify({modules});
   const saveTask=pendingSyncPromise.catch(()=>{}).then(async()=>{
+    const payload=JSON.stringify({modules,expectedRevision:pendingSyncRevision});
     const response=await fetch("/api/pending/google/data",{method:"PUT",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:payload});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Google Sheet save nahi hui.");
+    pendingSyncRevision=Number(data.revision)||pendingSyncRevision;
     return data;
   });
   pendingSyncPromise=saveTask;
