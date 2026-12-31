@@ -532,6 +532,52 @@ app.post("/login", loginLimiter, async (req, res, next) => {
   }
 });
 
+// Per-user Pending Tracker dashboard layouts (saved in MongoDB, separate from sheet records).
+app.get("/api/pending/dashboard-configs", requireAuth, async (req, res, next) => {
+  try {
+    const moduleId = String(req.query.moduleId || "").trim();
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(moduleId)) return res.status(400).json({error:"Invalid category id."});
+    const account = await User.findById(req.user._id).select("pendingDashboardConfigs").lean();
+    const item = (account?.pendingDashboardConfigs || []).find(x => x.moduleId === moduleId);
+    res.set("Cache-Control", "no-store");
+    res.json({moduleId, configs:Array.isArray(item?.configs) ? item.configs : []});
+  } catch (error) { next(error); }
+});
+app.put("/api/pending/dashboard-configs", requireAuth, async (req, res, next) => {
+  try {
+    const moduleId = String(req.body.moduleId || "").trim();
+    const configs = req.body.configs;
+    if (!/^[a-zA-Z0-9_-]{1,100}$/.test(moduleId)) return res.status(400).json({error:"Invalid category id."});
+    if (!Array.isArray(configs) || configs.length > 100) return res.status(400).json({error:"Dashboard boxes ki list invalid hai."});
+    const seen = new Set();
+    const safeConfigs = configs.map(cfg => {
+      if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) throw Object.assign(new Error("Dashboard box invalid hai."), {status:400});
+      const id = String(cfg.id || "");
+      const columnId = String(cfg.columnId || "");
+      const metric = String(cfg.metric || "");
+      const title = String(cfg.title || "").trim();
+      const filterValue = String(cfg.filterValue || "");
+      if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id) || seen.has(id)) throw Object.assign(new Error("Dashboard box ID invalid ya duplicate hai."), {status:400});
+      if (!/^[a-zA-Z0-9_-]{1,100}$/.test(columnId) && columnId !== "__status__") throw Object.assign(new Error("Dashboard column invalid hai."), {status:400});
+      if (!["filter","sum","count","average","unique"].includes(metric)) throw Object.assign(new Error("Dashboard metric invalid hai."), {status:400});
+      if (!title || title.length > 120 || filterValue.length > 500) throw Object.assign(new Error("Dashboard box title ya filter value invalid hai."), {status:400});
+      if (metric === "filter" && !filterValue) throw Object.assign(new Error("Filter value required hai."), {status:400});
+      seen.add(id);
+      return {id,columnId,metric,title,filterValue};
+    });
+    const account = await User.findById(req.user._id);
+    if (!account) return res.status(401).json({error:"Account unavailable."});
+    const current = Array.isArray(account.pendingDashboardConfigs) ? account.pendingDashboardConfigs : [];
+    account.pendingDashboardConfigs = [
+      ...current.filter(x => x.moduleId !== moduleId),
+      {moduleId, configs:safeConfigs, updatedAt:new Date()}
+    ];
+    await account.save();
+    res.set("Cache-Control", "no-store");
+    res.json({success:true,moduleId,configs:safeConfigs});
+  } catch (error) { next(error); }
+});
+
 // Pending Tracker Google OAuth. Tokens are kept only in the authenticated server session;
 // Pending categories and records will be stored in the user's own Google Spreadsheet.
 const crypto = require("crypto");
