@@ -754,7 +754,7 @@ function saveDashboardConfigs(){
   if(!dashboardConfigModuleId)return Promise.reject(new Error('Dashboard category missing.'));
   const moduleId=dashboardConfigModuleId;
   const snapshot=JSON.parse(JSON.stringify(dashboardConfigs));
-  dashboardConfigsSaving=dashboardConfigsSaving.then(async()=>{
+  dashboardConfigsSaving=dashboardConfigsSaving.catch(()=>{}).then(async()=>{
     const response=await fetch('/api/pending/dashboard-configs',{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({moduleId,configs:snapshot})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'Dashboard settings save nahi hui.');
