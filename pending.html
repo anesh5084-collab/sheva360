@@ -236,6 +236,9 @@ textarea.fc{resize:vertical;}
 .dashboard-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dashboard-control label{font-size:11px;color:var(--muted)}
 .dashboard-control select{min-width:170px}
+.dashboard-add-icon{width:42px;height:42px;min-width:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-size:18px}
+.dashboard-add-icon:disabled{opacity:.45;cursor:not-allowed}
+
 .dashboard-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin-bottom:13px}
 .dashboard-kpi{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:9px;padding:10px 12px}
 .dashboard-kpi strong{display:block;font-family:'Rajdhani',sans-serif;font-size:22px;color:var(--text)}
@@ -332,15 +335,21 @@ textarea.fc{resize:vertical;}
         <div><div class="dashboard-title"><i class="fas fa-chart-bar"></i> Custom Dashboard</div>
         <div class="dashboard-subtitle">Google Sheet ke kisi bhi column ke hisab se record analysis</div></div>
         <div class="dashboard-control" id="dashboardColumnControls">
-          <div id="dashboardColumnSelectors" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <select class="fsel dashboard-column-select" onchange="renderCustomDashboard()"><option value="">Group 1 — Column chunein</option></select>
-          </div>
-          <button type="button" class="btn btn-out" id="addDashboardColumnBtn" onclick="addDashboardColumn()"><i class="fas fa-plus"></i> Column Jodein</button>
+          <button type="button" class="btn btn-out dashboard-add-icon" id="addDashboardColumnBtn" onclick="openDashboardColumnPopup()" title="Dashboard mein column jodein" aria-label="Dashboard mein column jodein"><i class="fas fa-plus"></i></button>
         </div>
       </div>
       <div class="dashboard-summary" id="dashboardSummary"></div>
       <div class="dashboard-results" id="dashboardResults"><div class="dashboard-empty">Dashboard ke liye column chunein.</div></div>
     </section>
+
+    <div class="moverlay" id="dashboardColumnModal">
+      <div class="modal">
+        <div class="mhdr"><div class="mtitle"><i class="fas fa-chart-bar"></i> Dashboard Columns</div><button class="mclose" onclick="closeM('dashboardColumnModal')"><i class="fas fa-times"></i></button></div>
+        <div class="fg"><label class="fl">Google Sheet Column Chunein</label><select class="fc" id="dashboardColumnPicker"><option value="">Column chunein</option></select></div>
+        <div class="fg"><label class="fl">Chune Hue Columns</label><div id="dashboardSelectedColumns" style="display:grid;gap:7px"></div></div>
+        <div class="mftr"><button class="btn btn-out" onclick="closeM('dashboardColumnModal')">Band Karein</button><button class="btn btn-gold" onclick="confirmDashboardColumn()"><i class="fas fa-plus"></i> Add Column</button></div>
+      </div>
+    </div>
 
     <!-- Toolbar -->
     <div class="mod-toolbar">
@@ -704,65 +713,63 @@ function getModuleFilteredRecords(m){
     return matchesFilter&&(!q||searchable.includes(q));
   });
 }
-function addDashboardColumn(){
-  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
-  const columns=[...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
-  const wrap=document.getElementById('dashboardColumnSelectors');
-  if(!wrap)return;
-  const selects=[...wrap.querySelectorAll('.dashboard-column-select')];
-  const used=selects.map(x=>x.value).filter(Boolean);
-  const available=columns.filter(c=>!used.includes(c.id));
-  if(!available.length){toast('warn','Ab koi naya column available nahi hai.');return;}
-  const index=selects.length+1;
-  const select=document.createElement('select');
-  select.className='fsel dashboard-column-select';
-  select.setAttribute('aria-label','Dashboard Group '+index);
-  select.onchange=renderCustomDashboard;
-  select.innerHTML='<option value="">Group '+index+' — Column chunein</option>'+available.map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
-  wrap.appendChild(select);
-  renderCustomDashboard();
+let dashboardSelectedColumnIds=[];
+function getDashboardColumns(m){
+  return [...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
 }
-function removeDashboardColumn(button){
-  const wrap=document.getElementById('dashboardColumnSelectors');
-  const selects=wrap?[...wrap.querySelectorAll('.dashboard-column-select')]:[];
-  if(selects.length<=1)return;
-  button.closest('.dashboard-column-item')?.remove();
+function openDashboardColumnPopup(){
+  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  const picker=document.getElementById('dashboardColumnPicker');
+  if(!picker)return;
+  const columns=getDashboardColumns(m);
+  picker.innerHTML='<option value="">Column chunein</option>'+columns.filter(c=>!dashboardSelectedColumnIds.includes(c.id)).map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
+  renderDashboardSelectedColumns(m);
+  document.getElementById('dashboardColumnModal').classList.add('show');
+}
+function renderDashboardSelectedColumns(m){
+  const box=document.getElementById('dashboardSelectedColumns');if(!box)return;
+  const columns=getDashboardColumns(m);
+  box.innerHTML=dashboardSelectedColumnIds.length?dashboardSelectedColumnIds.map(id=>{
+    const col=columns.find(c=>c.id===id);if(!col)return '';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border:1px solid var(--border);border-radius:8px"><span>'+escapeReportHtml(col.name)+'</span><button type="button" class="btn btn-out" onclick="removeDashboardSelectedColumn('+JSON.stringify(id)+')" aria-label="Column hatayein"><i class="fas fa-times"></i></button></div>';
+  }).join(''):'<div class="dashboard-empty">Abhi koi column select nahi hai.</div>';
+}
+function confirmDashboardColumn(){
+  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  const picker=document.getElementById('dashboardColumnPicker');
+  const id=picker?.value;
+  if(!id){toast('warn','Pehle ek column chunein.');return;}
+  if(!dashboardSelectedColumnIds.includes(id))dashboardSelectedColumnIds.push(id);
+  openDashboardColumnPopup();
+  renderCustomDashboard();
+  const updatedPicker=document.getElementById('dashboardColumnPicker');
+  if(updatedPicker)updatedPicker.value='';
+}
+function removeDashboardSelectedColumn(id){
+  dashboardSelectedColumnIds=dashboardSelectedColumnIds.filter(x=>x!==id);
+  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  openDashboardColumnPopup();
   renderCustomDashboard();
 }
 function renderCustomDashboard(moduleOverride,recordsOverride){
   const m=moduleOverride||modules.find(x=>x.id===curModuleId);
   if(!m)return;
   const records=recordsOverride||getModuleFilteredRecords(m);
-  const wrap=document.getElementById('dashboardColumnSelectors');
   const summary=document.getElementById('dashboardSummary');
   const results=document.getElementById('dashboardResults');
   const addButton=document.getElementById('addDashboardColumnBtn');
-  if(!wrap||!summary||!results)return;
-  const columns=[...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
-  let selects=[...wrap.querySelectorAll('.dashboard-column-select')];
-  if(!selects.length){
-    const select=document.createElement('select');select.className='fsel dashboard-column-select';select.onchange=renderCustomDashboard;wrap.appendChild(select);selects=[select];
-  }
-  selects.forEach((select,index)=>{
-    const previous=select.value;
-    const used=selects.slice(0,index).map(x=>x.value).filter(Boolean);
-    select.innerHTML='<option value="">Group '+(index+1)+' — '+(index===0?'Column chunein':'Optional')+'</option>'+
-      columns.filter(c=>!used.includes(c.id)).map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
-    if(columns.some(c=>c.id===previous)&&!used.includes(previous))select.value=previous;
-    else select.value=index===0?(columns.find(c=>!used.includes(c.id))?.id||''):'';
-  });
-  selects=[...wrap.querySelectorAll('.dashboard-column-select')];
-  const used=selects.map(x=>x.value).filter(Boolean);
-  if(addButton)addButton.disabled=selects.length>=columns.length;
-  const chosen=selects.map(x=>columns.find(c=>c.id===x.value)).filter(Boolean);
+  if(!summary||!results)return;
+  const columns=getDashboardColumns(m);
+  dashboardSelectedColumnIds=dashboardSelectedColumnIds.filter(id=>columns.some(c=>c.id===id));
+  if(addButton)addButton.disabled=dashboardSelectedColumnIds.length>=columns.length;
+  const chosen=dashboardSelectedColumnIds.map(id=>columns.find(c=>c.id===id)).filter(Boolean);
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
-  if(!chosen.length){results.innerHTML='<div class="dashboard-empty">Dashboard ke liye kam se kam ek column chunein.</div>';return;}
+  if(!chosen.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar dashboard ke liye column chunein.</div>';return;}
   const grouped=new Map();let blank=0;
   records.forEach(record=>{
     const values=chosen.map(col=>String(col.id==='__status__'?(record.status??''):(record.data?.[col.id]??'')).trim()||'(Khali)');
     if(values.some(v=>v==='(Khali)'))blank++;
-    const key=JSON.stringify(values);
-    const item=grouped.get(key)||{values,count:0};item.count++;grouped.set(key,item);
+    const key=JSON.stringify(values);const item=grouped.get(key)||{values,count:0};item.count++;grouped.set(key,item);
   });
   const entries=[...grouped.values()].sort((a,b)=>b.count-a.count||JSON.stringify(a.values).localeCompare(JSON.stringify(b.values),undefined,{numeric:true,sensitivity:'base'}));
   const max=Math.max(1,...entries.map(x=>x.count));
