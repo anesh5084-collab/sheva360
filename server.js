@@ -901,8 +901,11 @@ app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, ne
         const existingMetaValue = await sheets.spreadsheets.values.get({ spreadsheetId:fileId, range:"'" + PENDING_META_TAB + "'!A1" });
         if (String(existingMetaValue.data.values?.[0]?.[0] || "").trim()) throw Object.assign(new Error("Pending Tracker metadata mein pehle se data hai. Existing data overwrite nahi kiya gaya."), { status:409 });
       }
+      const initializationTabNames = new Set();
       for (const m of modules) {
         m.tab = pendingSheetTabName(m.id);
+        if (initializationTabNames.has(m.tab)) throw Object.assign(new Error("Do categories same worksheet tab name generate kar rahi hain."), { status:400 });
+        initializationTabNames.add(m.tab);
         const existing = props.find(x => x.title === m.tab);
         if (existing) {
           const current = await sheets.spreadsheets.values.get({ spreadsheetId:fileId, range:"'" + m.tab + "'!A1:ZZ5001" });
