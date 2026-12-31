@@ -954,11 +954,13 @@ function escapeReportHtml(value){
 function buildDashboardReportSummary(m){
   if(!m||m.id!==reportOnlyModuleId||!Array.isArray(dashboardConfigs)||!dashboardConfigs.length)return '';
   const columns=getDashboardColumns(m);
-  const total=(m.records||[]).length;
+  // Use the same currently filtered records as the visible Dashboard cards.
+  const reportRecords=getModuleFilteredRecords(m);
+  const total=reportRecords.length;
   const rows=dashboardConfigs.map(cfg=>{
     const col=columns.find(c=>c.id===cfg.columnId);
     if(!col)return '';
-    const values=(m.records||[]).map(r=>getDashboardRawValue(r,col));
+    const values=reportRecords.map(r=>getDashboardRawValue(r,col));
     const nonblank=values.filter(v=>v!=='');
     let value='0',description='';
     if(cfg.metric==='filter'){
@@ -970,9 +972,9 @@ function buildDashboardReportSummary(m){
       description='Count: '+col.name;
     }else if(cfg.metric==='unique'){
       value=String(new Set(nonblank).size);
-      description='Unique: '+col.name;
+      description='Unique values in: '+col.name;
     }else{
-      const nums=nonblank.map(v=>Number(v)).filter(v=>Number.isFinite(v));
+      const nums=nonblank.map(v=>Number(v)).filter(v=>v!==''&&Number.isFinite(v));
       const sum=nums.reduce((a,b)=>a+b,0);
       value=(cfg.metric==='sum'?sum:(nums.length?sum/nums.length:0)).toLocaleString('en-IN',{maximumFractionDigits:2});
       description=(cfg.metric==='sum'?'Sum: ':'Average: ')+col.name;
