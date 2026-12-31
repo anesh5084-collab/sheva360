@@ -249,6 +249,10 @@ textarea.fc{resize:vertical;}
 .dashboard-column-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:5px;border-bottom:1px solid var(--border)}
 .dashboard-column-card-title{font-size:15px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}
 .dashboard-column-card-meta{font-size:10px;color:var(--muted)}
+.dashboard-numeric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px}
+.dashboard-numeric-item{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:10px;min-width:0}
+.dashboard-numeric-item strong{display:block;font-family:'Rajdhani',sans-serif;font-size:22px;color:var(--text);overflow-wrap:anywhere}
+.dashboard-numeric-item span{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
 .dashboard-column-values{display:grid;gap:10px}
 .dashboard-column-value-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
 .dashboard-column-value-row .dashboard-track{grid-column:1/-1}
@@ -776,24 +780,27 @@ function renderCustomDashboard(moduleOverride,recordsOverride){
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
   if(!chosen.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar dashboard ke liye column chunein.</div>';return;}
   results.innerHTML='<div class="dashboard-column-cards">'+chosen.map(col=>{
-    const counts=new Map();let blank=0;
+    const counts=new Map();let blank=0,filled=0;
     records.forEach(record=>{
       const raw=col.id==='__status__'?(record.status??''):(record.data?.[col.id]??'');
       const value=String(raw).trim();
       if(!value){blank++;return;}
-      counts.set(value,(counts.get(value)||0)+1);
+      filled++;counts.set(value,(counts.get(value)||0)+1);
     });
-    const entries=[...counts.entries()].sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],undefined,{numeric:true,sensitivity:'base'}));
-    const max=Math.max(1,...entries.map(x=>x[1]));
+    const unique=counts.size;
+    const numericValues=[...counts.keys()].map(v=>Number(v)).filter(v=>Number.isFinite(v));
+    const numericOnly=filled>0&&numericValues.length===filled;
+    const numericSum=numericOnly?numericValues.reduce((sum,v)=>sum+v,0):null;
+    const numericAvg=numericOnly?numericSum/filled:null;
     return '<section class="dashboard-column-card">'+
-      '<div class="dashboard-column-card-head"><div class="dashboard-column-card-title">'+escapeReportHtml(col.name)+'</div>'+
-      '<div class="dashboard-column-card-meta">'+entries.length+' alag values · '+blank+' khali</div></div>'+
-      (entries.length?'<div class="dashboard-column-values">'+entries.map(([value,count])=>
-        '<div class="dashboard-column-value-row"><div class="dashboard-value" title="'+escapeReportHtml(value)+'">'+escapeReportHtml(value)+'</div>'+
-        '<div class="dashboard-column-value-stat"><strong>'+count+'</strong><span>'+((count/Math.max(1,records.length))*100).toFixed(1)+'%</span></div>'+
-        '<div class="dashboard-track"><div class="dashboard-fill" style="width:'+((count/max)*100).toFixed(1)+'%"></div></div></div>').join('')+
-      '</div>':'<div class="dashboard-empty">Is column mein data nahi hai.</div>')+
-      '</section>';
+      '<div class="dashboard-column-card-head"><div class="dashboard-column-card-title">'+escapeReportHtml(col.name)+'</div></div>'+
+      '<div class="dashboard-numeric-grid">'+
+        '<div class="dashboard-numeric-item"><strong>'+records.length+'</strong><span>Total Records</span></div>'+
+        '<div class="dashboard-numeric-item"><strong>'+filled+'</strong><span>Filled</span></div>'+
+        '<div class="dashboard-numeric-item"><strong>'+blank+'</strong><span>Blank</span></div>'+
+        '<div class="dashboard-numeric-item"><strong>'+unique+'</strong><span>Unique Values</span></div>'+
+        (numericOnly?'<div class="dashboard-numeric-item"><strong>'+numericSum.toLocaleString('en-IN',{maximumFractionDigits:2})+'</strong><span>Sum</span></div><div class="dashboard-numeric-item"><strong>'+numericAvg.toLocaleString('en-IN',{maximumFractionDigits:2})+'</strong><span>Average</span></div>':'')+
+      '</div></section>';
   }).join('')+'</div>';
 }
 function renderModuleTable(){
