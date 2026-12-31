@@ -736,32 +736,35 @@ function loadDashboardConfigs(moduleId){
   if(dashboardConfigModuleId===moduleId&&dashboardConfigsLoaded)return Promise.resolve();
   dashboardConfigModuleId=moduleId;
   dashboardConfigsLoading=true;dashboardConfigsLoaded=false;dashboardConfigsLoadError=null;dashboardConfigs=[];
+  const localKey='seva360_pending_dashboard_v1_'+String(moduleId||'');
+  // Paint a local snapshot immediately; server remains the source of truth.
+  try{
+    const cached=JSON.parse(localStorage.getItem(localKey)||'[]');
+    if(Array.isArray(cached))dashboardConfigs=cached.filter(x=>x&&typeof x.id==='string'&&typeof x.columnId==='string'&&typeof x.metric==='string'&&typeof x.title==='string');
+  }catch(_){}
+  if(curModuleId===moduleId)renderCustomDashboard();
   dashboardConfigsLoadPromise=(async()=>{
     try{
       const response=await fetch('/api/pending/dashboard-configs?moduleId='+encodeURIComponent(moduleId),{credentials:'same-origin',cache:'no-store'});
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||'Dashboard settings load nahi hui.');
-      dashboardConfigs=Array.isArray(data.configs)?data.configs:[];
-      if(!dashboardConfigs.length){
-        const legacyKey='seva360_pending_dashboard_v1_'+String(moduleId||'');
-        try{
-          const legacy=JSON.parse(localStorage.getItem(legacyKey)||'[]');
-          if(Array.isArray(legacy)&&legacy.length){
-            dashboardConfigs=legacy.filter(x=>x&&typeof x.columnId==='string'&&typeof x.metric==='string'&&typeof x.title==='string');
-            if(dashboardConfigs.length){
-              dashboardConfigModuleId=moduleId;
-              await saveDashboardConfigs();
-              localStorage.removeItem(legacyKey);
-            }
-          }
-        }catch(migrationError){toast('warn','Purane Dashboard boxes ko account mein transfer nahi kar paye: '+migrationError.message);}
+      const serverConfigs=Array.isArray(data.configs)?data.configs:[];
+      if(serverConfigs.length){
+        dashboardConfigs=serverConfigs;
+        try{localStorage.setItem(localKey,JSON.stringify(serverConfigs));}catch(_){}
+      }else if(dashboardConfigs.length){
+        // Recover older locally saved boxes when this account has no server copy yet.
+        await saveDashboardConfigs();
+      }else{
+        dashboardConfigs=[];
+        try{localStorage.removeItem(localKey);}catch(_){}
       }
       dashboardConfigsLoaded=true;
     }catch(error){
-      const message=error&&typeof error.message==='string'&&error.message.trim()
-        ?error.message
-        :(typeof error==='string'?error:JSON.stringify(error)||String(error)||'Unknown network/server error');
-      dashboardConfigs=[];dashboardConfigsLoadError=new Error(message);
+      const message=error&&typeof error.message==='string'&&error.message.trim()?error.message:(typeof error==='string'?error:'Dashboard API/network error');
+      dashboardConfigsLoadError=new Error(message);
+      // Keep local snapshot visible if the server is temporarily unavailable.
+      if(!dashboardConfigs.length)dashboardConfigs=[];
       toast('err','Dashboard settings load nahi hui: '+message);
     }finally{
       dashboardConfigsLoading=false;
@@ -778,6 +781,7 @@ function saveDashboardConfigs(){
     const response=await fetch('/api/pending/dashboard-configs',{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({moduleId,configs:snapshot})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'Dashboard settings save nahi hui.');
+    try{localStorage.setItem('seva360_pending_dashboard_v1_'+String(moduleId),JSON.stringify(snapshot));}catch(_){}
     return data;
   });
   return dashboardConfigsSaving;
