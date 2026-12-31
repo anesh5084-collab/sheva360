@@ -475,7 +475,13 @@ function requireRole(...roles) {
 }
 
 function sendPage(fileName) {
-  return (req, res) => res.sendFile(path.join(ROOT, fileName));
+  return (req, res) => {
+    // Authenticated application pages must always load the current deployed HTML/JS.
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.sendFile(path.join(ROOT, fileName));
+  };
 }
 
 // Public PWA shell assets. These files contain no user records or credentials.
