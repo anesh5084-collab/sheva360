@@ -1005,7 +1005,7 @@ app.put("/api/pending/google/data", requireAuth, async (req, res, next) => {
         const returned = rowsReadback.data.valueRanges || [];
         if (returned.length !== newMetaModules.length) throw Object.assign(new Error("Google Sheets record verification incomplete hai. Latest data reload karein."),{status:502});
         for (let i=0;i<newMetaModules.length;i++) {
-          const expected = newMetaModules[i];
+          const expected = modules[i];
           const actualRows = returned[i].values || [];
           if (actualRows.length !== expected.records.length + 1 || actualRows[0]?.[0] !== "recordId" || expected.records.some((record,index) => String(actualRows[index+1]?.[0] || "") !== String(record.id))) {
             throw Object.assign(new Error("Category records verify nahi hue: " + expected.name + ". Latest data reload karein."),{status:502});
