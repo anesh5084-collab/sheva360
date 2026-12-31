@@ -675,7 +675,7 @@ function renderHome(){
 // ══════════════════════════════════════════
 //  MODULE DETAIL
 // ══════════════════════════════════════════
-function openModule(mid){
+async function openModule(mid){
   curModuleId = mid;
   const m = modules.find(x=>x.id===mid); if(!m)return;
   document.getElementById('homeView').style.display='none';
@@ -699,6 +699,7 @@ function openModule(mid){
   valueFilter.value='';
   valueFilter.disabled=true;
   renderModuleTable();
+  await loadDashboardConfigs(mid);
 }
 
 function moduleHasStatus(m){return !!(m&&m.columns&&m.columns.some(c=>c.type==='status'));}
@@ -733,20 +734,33 @@ function getModuleFilteredRecords(m){
 }
 let dashboardConfigs=[];
 let dashboardConfigModuleId=null;
-function dashboardStorageKey(moduleId){return 'seva360_pending_dashboard_v1_'+String(moduleId||'');}
-function loadDashboardConfigs(moduleId){
-  if(dashboardConfigModuleId===moduleId)return;
+let dashboardConfigsLoading=false;
+let dashboardConfigsLoaded=false;
+let dashboardConfigsSaving=Promise.resolve();
+async function loadDashboardConfigs(moduleId){
+  if(dashboardConfigModuleId===moduleId&&dashboardConfigsLoaded)return;
   dashboardConfigModuleId=moduleId;
+  dashboardConfigsLoading=true;dashboardConfigsLoaded=false;dashboardConfigs=[];
   try{
-    const saved=localStorage.getItem(dashboardStorageKey(moduleId));
-    const parsed=saved?JSON.parse(saved):[];
-    dashboardConfigs=Array.isArray(parsed)?parsed.filter(x=>x&&typeof x==='object'&&typeof x.columnId==='string'&&typeof x.metric==='string'&&typeof x.title==='string'):[];
-  }catch(error){dashboardConfigs=[];}
+    const response=await fetch('/api/pending/dashboard-configs?moduleId='+encodeURIComponent(moduleId),{credentials:'same-origin',cache:'no-store'});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Dashboard settings load nahi hui.');
+    dashboardConfigs=Array.isArray(data.configs)?data.configs:[];
+    dashboardConfigsLoaded=true;
+  }catch(error){dashboardConfigs=[];toast('err','Dashboard settings load nahi hui: '+error.message);}
+  finally{dashboardConfigsLoading=false;if(curModuleId===moduleId)renderCustomDashboard();}
 }
 function saveDashboardConfigs(){
-  if(!dashboardConfigModuleId)return;
-  try{localStorage.setItem(dashboardStorageKey(dashboardConfigModuleId),JSON.stringify(dashboardConfigs));}
-  catch(error){toast('err','Dashboard save nahi ho paya. Browser storage space/settings check karein.');}
+  if(!dashboardConfigModuleId)return Promise.reject(new Error('Dashboard category missing.'));
+  const moduleId=dashboardConfigModuleId;
+  const snapshot=JSON.parse(JSON.stringify(dashboardConfigs));
+  dashboardConfigsSaving=dashboardConfigsSaving.then(async()=>{
+    const response=await fetch('/api/pending/dashboard-configs',{method:'PUT',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({moduleId,configs:snapshot})});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Dashboard settings save nahi hui.');
+    return data;
+  });
+  return dashboardConfigsSaving;
 }
 function getDashboardColumns(m){
   return [...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
@@ -780,7 +794,7 @@ function onDashboardMetricTypeChanged(){
   const wrap=document.getElementById('dashboardFilterValueWrap');
   if(wrap)wrap.style.display=type==='filter'?'':'none';
 }
-function confirmDashboardColumn(){
+async function confirmDashboardColumn(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
   const columnId=document.getElementById('dashboardColumnPicker')?.value;
   const metric=document.getElementById('dashboardMetricType')?.value;
@@ -794,28 +808,29 @@ function confirmDashboardColumn(){
     const vals=(m.records||[]).map(r=>getDashboardRawValue(r,column)).filter(v=>v!==''&&Number.isFinite(Number(v)));
     if(!vals.length){toast('warn','Is column mein numeric data nahi mila.');return;}
   }
+  if(dashboardConfigsLoading||!dashboardConfigsLoaded){toast('warn','Dashboard settings load ho rahi hain.');return;}
+  const previous=dashboardConfigs.slice();
   dashboardConfigs.push({id:'dbx_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),columnId,metric,title,filterValue});
   dashboardConfigModuleId=m.id;
-  saveDashboardConfigs();
-  closeM('dashboardColumnModal');
-  renderCustomDashboard();
+  try{await saveDashboardConfigs();closeM('dashboardColumnModal');renderCustomDashboard();toast('ok','Dashboard Box account mein save ho gaya.');}
+  catch(error){dashboardConfigs=previous;renderCustomDashboard();toast('err','Dashboard Box save nahi hua: '+error.message);}
 }
-function removeDashboardBox(id){
+async function removeDashboardBox(id){
+  const previous=dashboardConfigs.slice();
   dashboardConfigs=dashboardConfigs.filter(x=>x.id!==id);
-  saveDashboardConfigs();
   renderCustomDashboard();
+  try{await saveDashboardConfigs();toast('ok','Dashboard Box hata diya gaya.');}
+  catch(error){dashboardConfigs=previous;renderCustomDashboard();toast('err','Dashboard Box remove nahi hua: '+error.message);}
 }
 function renderCustomDashboard(moduleOverride,recordsOverride){
   const m=moduleOverride||modules.find(x=>x.id===curModuleId);
   if(!m)return;
-  loadDashboardConfigs(m.id);
   const records=recordsOverride||getModuleFilteredRecords(m);
   const summary=document.getElementById('dashboardSummary');
   const results=document.getElementById('dashboardResults');
   if(!summary||!results)return;
   const columns=getDashboardColumns(m);
   dashboardConfigs=dashboardConfigs.filter(cfg=>columns.some(c=>c.id===cfg.columnId));
-  saveDashboardConfigs();
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
   if(!dashboardConfigs.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar custom dashboard box banayein.</div>';return;}
   results.innerHTML='<div class="dashboard-column-cards">'+dashboardConfigs.map(cfg=>{
