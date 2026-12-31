@@ -48,6 +48,15 @@ const userSchema = new mongoose.Schema(
       default: []
     },
     pendingTrackerSelectedSheetId: { type: String, default: null },
+    // User-specific Pending Tracker dashboard layouts and custom metric boxes.
+    pendingDashboardConfigs: {
+      type: [{
+        moduleId: { type: String, required: true, maxlength: 100 },
+        configs: { type: [mongoose.Schema.Types.Mixed], default: [] },
+        updatedAt: { type: Date, default: Date.now }
+      }],
+      default: []
+    },
     profileMessage: { type: String, trim: true, maxlength: 2000, default: "" },
     profileMessageUpdatedAt: { type: Date, default: null },
     profileThought: { type: String, trim: true, maxlength: 2000, default: "" },
