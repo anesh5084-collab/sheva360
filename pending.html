@@ -229,6 +229,25 @@ textarea.fc{resize:vertical;}
 
 
 .google-picker-result{font-size:11px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere;}
+.custom-dashboard{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin:0 0 16px}
+.dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dashboard-title{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:var(--accent)}
+.dashboard-subtitle{font-size:11px;color:var(--muted);margin-top:3px}
+.dashboard-control{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dashboard-control label{font-size:11px;color:var(--muted)}
+.dashboard-control select{min-width:170px}
+.dashboard-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin-bottom:13px}
+.dashboard-kpi{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:9px;padding:10px 12px}
+.dashboard-kpi strong{display:block;font-family:'Rajdhani',sans-serif;font-size:22px;color:var(--text)}
+.dashboard-kpi span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.dashboard-results{display:grid;gap:8px}
+.dashboard-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,2fr) 85px;gap:10px;align-items:center;font-size:12px}
+.dashboard-value{overflow-wrap:anywhere}
+.dashboard-track{height:10px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden}
+.dashboard-fill{height:100%;border-radius:8px;background:var(--accent)}
+.dashboard-count{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.dashboard-empty{font-size:12px;color:var(--muted);padding:14px;text-align:center}
+@media(max-width:600px){.custom-dashboard{padding:12px}.dashboard-row{grid-template-columns:minmax(75px,1fr) minmax(45px,1.2fr) 72px;gap:7px}}
 </style>
 <script src="https://apis.google.com/js/api.js" async defer></script>
 </head>
@@ -306,6 +325,18 @@ textarea.fc{resize:vertical;}
       <div class="ms"><div class="ms-num" style="color:var(--accent)" id="ms-progress">0</div><div class="ms-lbl">Chal Raha</div></div>
       <div class="ms"><div class="ms-num" style="color:#2ecc71" id="ms-solved">0</div><div class="ms-lbl">Solve/Band</div></div>
     </div>
+
+    <!-- Custom dashboard: group records by any Google Sheet column -->
+    <section class="custom-dashboard" id="customDashboard">
+      <div class="dashboard-heading">
+        <div><div class="dashboard-title"><i class="fas fa-chart-bar"></i> Custom Dashboard</div>
+        <div class="dashboard-subtitle">Google Sheet ke kisi bhi column ke hisab se record analysis</div></div>
+        <div class="dashboard-control"><label for="dashboardColumn">Report ka aadhar (Column)</label>
+        <select class="fsel" id="dashboardColumn" onchange="renderCustomDashboard()"><option value="">Column chunein</option></select></div>
+      </div>
+      <div class="dashboard-summary" id="dashboardSummary"></div>
+      <div class="dashboard-results" id="dashboardResults"><div class="dashboard-empty">Dashboard ke liye column chunein.</div></div>
+    </section>
 
     <!-- Toolbar -->
     <div class="mod-toolbar">
@@ -669,6 +700,30 @@ function getModuleFilteredRecords(m){
     return matchesFilter&&(!q||searchable.includes(q));
   });
 }
+function renderCustomDashboard(moduleOverride,recordsOverride){
+  const m=moduleOverride||modules.find(x=>x.id===curModuleId);
+  if(!m)return;
+  const records=recordsOverride||getModuleFilteredRecords(m);
+  const select=document.getElementById('dashboardColumn');
+  const summary=document.getElementById('dashboardSummary');
+  const results=document.getElementById('dashboardResults');
+  if(!select||!summary||!results)return;
+  const col=[...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')].find(c=>c.id===select.value);
+  summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
+  if(!col){results.innerHTML='<div class="dashboard-empty">Is category mein analysis ke liye koi column nahi hai.</div>';return;}
+  const counts=new Map();let blank=0;
+  records.forEach(r=>{
+    const raw=col.id==='__status__'?(r.status??''):(r.data?.[col.id]??'');
+    const value=String(raw).trim();
+    if(!value){blank++;return;}
+    counts.set(value,(counts.get(value)||0)+1);
+  });
+  const entries=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],undefined,{numeric:true,sensitivity:'base'}));
+  const max=Math.max(1,...entries.map(x=>x[1]));
+  summary.innerHTML+='<div class="dashboard-kpi"><strong>'+entries.length+'</strong><span>Unique Values</span></div><div class="dashboard-kpi"><strong>'+blank+'</strong><span>Blank Values</span></div>';
+  if(!entries.length){results.innerHTML='<div class="dashboard-empty">Is column mein dikhane ke liye data nahi hai.</div>';return;}
+  results.innerHTML='<div style="font-size:12px;font-weight:700;margin:2px 0 5px">'+escapeReportHtml(col.name)+' — value-wise records</div>'+entries.map(([value,count])=>'<div class="dashboard-row"><div class="dashboard-value" title="'+escapeReportHtml(value)+'">'+escapeReportHtml(value)+'</div><div class="dashboard-track"><div class="dashboard-fill" style="width:'+((count/max)*100).toFixed(1)+'%"></div></div><div class="dashboard-count">'+count+' ('+((count/Math.max(1,records.length))*100).toFixed(1)+'%)</div></div>').join('');
+}
 function renderModuleTable(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
   const fieldFilter=document.getElementById('modFieldFilter'),valueFilter=document.getElementById('modValueFilter');
@@ -684,6 +739,14 @@ function renderModuleTable(){
   ['ms-pending','ms-progress','ms-solved'].forEach(id=>{document.getElementById(id).parentElement.style.display=hasStatus?'':'none';});
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
   const recs=getModuleFilteredRecords(m);
+  const dashboardSelect=document.getElementById('dashboardColumn');
+  if(dashboardSelect){
+    const previous=dashboardSelect.value;
+    const dashboardCols=[...(hasStatus?[{id:'__status__',name:'Status'}]:[]),...dataCols];
+    dashboardSelect.innerHTML='<option value="">Column chunein</option>'+dashboardCols.map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
+    dashboardSelect.value=dashboardCols.some(c=>c.id===previous)?previous:(dashboardCols[0]?.id||'');
+    renderCustomDashboard(m,recs);
+  }
   document.getElementById('ms-total').textContent=recs.length;
   ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{
     const stat=statuses[i]||'';
