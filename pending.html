@@ -677,6 +677,7 @@ function renderHome(){
 // ══════════════════════════════════════════
 async function openModule(mid){
   curModuleId = mid;
+  dashboardConfigs=[];dashboardConfigModuleId=mid;dashboardConfigsLoaded=false;dashboardConfigsLoading=true;
   const m = modules.find(x=>x.id===mid); if(!m)return;
   document.getElementById('homeView').style.display='none';
   document.getElementById('moduleView').style.display='block';
