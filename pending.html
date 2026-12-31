@@ -941,10 +941,11 @@ let reportOnlyModuleId=null;
 function openCustomReport(onlyId){
   reportOnlyModuleId=onlyId||null;
   const box=document.getElementById('reportCategoryChoices');
-  box.innerHTML=modules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" '+(!onlyId||onlyId===m.id?'checked':'')+'> '+escapeReportHtml(m.name)+'</label>').join('');
+  const reportModules=onlyId?modules.filter(m=>m.id===onlyId):modules;
+  box.innerHTML=reportModules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" checked> '+escapeReportHtml(m.name)+'</label>').join('');
   document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
-  const reportStatuses=[...new Set(modules.filter(m=>!onlyId||m.id===onlyId).flatMap(m=>m.statusOptions||['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya']))];
-  document.getElementById('reportStatus').innerHTML='<option value=\"\">Sabhi Status</option>'+reportStatuses.map(st=>'<option value=\"'+escapeReportHtml(st)+'\">'+escapeReportHtml(st)+'</option>').join('');
+  const reportStatuses=[...new Set(reportModules.flatMap(m=>m.statusOptions||['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya']))];
+  document.getElementById('reportStatus').innerHTML='<option value="">Sabhi Status</option>'+reportStatuses.map(st=>'<option value="'+escapeReportHtml(st)+'">'+escapeReportHtml(st)+'</option>').join('');
   document.getElementById('customReportModal').classList.add('show');
 }
 function escapeReportHtml(value){
