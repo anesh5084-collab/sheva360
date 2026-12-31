@@ -692,6 +692,7 @@ async function openModule(mid){
   valueFilter.disabled=true;
   renderModuleTable();
   await loadDashboardConfigs(mid);
+  renderCustomDashboard(m,getModuleFilteredRecords(m));
 }
 
 function moduleHasStatus(m){return !!(m&&m.columns&&m.columns.some(c=>c.type==='status'));}
@@ -902,7 +903,7 @@ function renderModuleTable(){
   ['ms-pending','ms-progress','ms-solved'].forEach(id=>{document.getElementById(id).parentElement.style.display=hasStatus?'':'none';});
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
   const recs=getModuleFilteredRecords(m);
-  if(document.getElementById('dashboardColumn1'))renderCustomDashboard(m,recs);
+  renderCustomDashboard(m,recs);
   document.getElementById('ms-total').textContent=recs.length;
   ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{
     const stat=statuses[i]||'';
