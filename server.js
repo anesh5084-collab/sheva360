@@ -998,7 +998,20 @@ app.put("/api/pending/google/data", requireAuth, async (req, res, next) => {
       const verify = await sheets.spreadsheets.values.get({spreadsheetId:fileId,range:"'" + PENDING_META_TAB + "'!A1"});
       let verifyMeta;
       try { verifyMeta=JSON.parse(String(verify.data.values?.[0]?.[0]||"")); } catch (_) {}
-      if (!verifyMeta || verifyMeta.revision!==nextRevision || verifyMeta.modules.length!==newMetaModules.length || newMetaModules.some(m=>!verifyMeta.modules.some(v=>v.id===m.id&&v.tab===m.tab))) throw Object.assign(new Error("Google Sheets write verify nahi hua. Save status uncertain hai; latest data reload karein."),{status:502});
+      if (!verifyMeta || verifyMeta.revision!==nextRevision || verifyMeta.modules.length!==newMetaModules.length || newMetaModules.some(m=>!verifyMeta.modules.some(v=>v.id===m.id&&v.tab===m.tab))) throw Object.assign(new Error("Google Sheets metadata write verify nahi hua. Save status uncertain hai; latest data reload karein."),{status:502});
+      if (newMetaModules.length) {
+        const ranges = newMetaModules.map(m => "'" + m.tab.replace(/'/g,"''") + "'!A1:A" + (m.records.length + 1));
+        const rowsReadback = await sheets.spreadsheets.values.batchGet({spreadsheetId:fileId,ranges});
+        const returned = rowsReadback.data.valueRanges || [];
+        if (returned.length !== newMetaModules.length) throw Object.assign(new Error("Google Sheets record verification incomplete hai. Latest data reload karein."),{status:502});
+        for (let i=0;i<newMetaModules.length;i++) {
+          const expected = newMetaModules[i];
+          const actualRows = returned[i].values || [];
+          if (actualRows.length !== expected.records.length + 1 || actualRows[0]?.[0] !== "recordId" || expected.records.some((record,index) => String(actualRows[index+1]?.[0] || "") !== String(record.id))) {
+            throw Object.assign(new Error("Category records verify nahi hue: " + expected.name + ". Latest data reload karein."),{status:502});
+          }
+        }
+      }
       return {revision:nextRevision,categoryCount:verifyMeta.modules.length};
     });
     res.json({success:true,savedAt:new Date().toISOString(),verified:true,revision:result.revision,categoryCount:result.categoryCount});
