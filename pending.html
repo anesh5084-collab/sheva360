@@ -753,7 +753,7 @@ function renderCustomDashboard(moduleOverride,recordsOverride){
   });
   selects=[...wrap.querySelectorAll('.dashboard-column-select')];
   const used=selects.map(x=>x.value).filter(Boolean);
-  if(addButton)addButton.disabled=used.length>=columns.length;
+  if(addButton)addButton.disabled=selects.length>=columns.length;
   const chosen=selects.map(x=>columns.find(c=>c.id===x.value)).filter(Boolean);
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
   if(!chosen.length){results.innerHTML='<div class="dashboard-empty">Dashboard ke liye kam se kam ek column chunein.</div>';return;}
