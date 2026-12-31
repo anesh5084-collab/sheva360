@@ -845,7 +845,7 @@ function selColor(c,el){
 }
 
 async function saveModule(){
-  const name = document.getElementById('amName').value.trim();
+  const name=document.getElementById('amName').value.trim();
   if(!name){toast('warn','Category ka naam zaroori hai');return;}
   const statusOptions=[...new Set(document.getElementById('amStatuses').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
   if(!statusOptions.length){toast('warn','Kam se kam ek Status likhein.');return;}
@@ -853,54 +853,55 @@ async function saveModule(){
   const sourceWorksheet=document.getElementById('amWorksheet').value;
   if(sourceSpreadsheetId&&!sourceWorksheet){toast('warn','Worksheet / Tab select karein.');return;}
   if(sourceSpreadsheetId&&!categoryImportedColumns?.length){toast('warn','Worksheet ke headers load hone dein.');return;}
-  if(editingModId){
-    const m = modules.find(x=>x.id===editingModId);
-    m.name=name; m.desc=document.getElementById('amDesc').value.trim();
-    m.icon=selectedIcon; m.color=selectedColor;
-
-    if(curModuleId===editingModId){
-      document.getElementById('mvTitle').textContent=name;
-      const ic=document.getElementById('mvIcon');
-      ic.style.background=selectedColor+'22'; ic.style.color=selectedColor;
-      ic.innerHTML=`<i class="fas ${selectedIcon}"></i>`;
-    }
-  } else {
-    const newM = {
-      id:'mod_'+Date.now(), name,
-      desc:document.getElementById('amDesc').value.trim(),
-      icon:selectedIcon, color:selectedColor,
-      columns:categoryImportedColumns?.length?[...DEFAULT_COLUMNS,...categoryImportedColumns]:[...DEFAULT_COLUMNS], records:[], statusOptions, sourceSpreadsheetId:sourceSpreadsheetId||null, sourceWorksheet:sourceWorksheet||null
-    };
-    if(sourceSpreadsheetId && sourceWorksheet){
-      const importResponse=await fetch("/api/pending/google/import-all?fileId="+encodeURIComponent(sourceSpreadsheetId),{credentials:"same-origin",cache:"no-store"});
-      const importData=await importResponse.json();
-      if(!importResponse.ok)throw new Error(importData.error||"Source worksheet ka data import nahi hua.");
-      const sourceModule=(importData.modules||[]).find(item=>item.sourceWorksheet===sourceWorksheet);
-      if(!sourceModule)throw new Error("Selected worksheet mein header/data nahi mila ya worksheet import nahi hui.");
-      newM.columns=sourceModule.columns;
-      newM.records=sourceModule.records;
-      newM.statusOptions=sourceModule.statusOptions||statusOptions;
-    }
-    modules.push(newM);
-
-  }
-  closeM('addModModal'); renderHome();
+  const previousModules=JSON.parse(JSON.stringify(modules));
+  let expectedId=editingModId||null;
   try{
+    if(editingModId){
+      const m=modules.find(x=>x.id===editingModId);
+      if(!m)throw new Error("Category nahi mili.");
+      m.name=name;m.desc=document.getElementById('amDesc').value.trim();
+      m.icon=selectedIcon;m.color=selectedColor;
+      expectedId=m.id;
+    }else{
+      const newM={id:'mod_'+Date.now(),name,desc:document.getElementById('amDesc').value.trim(),icon:selectedIcon,color:selectedColor,
+        columns:categoryImportedColumns?.length?[...DEFAULT_COLUMNS,...categoryImportedColumns]:[...DEFAULT_COLUMNS],records:[],statusOptions,
+        sourceSpreadsheetId:sourceSpreadsheetId||null,sourceWorksheet:sourceWorksheet||null};
+      if(sourceSpreadsheetId&&sourceWorksheet){
+        const importResponse=await fetch("/api/pending/google/import-all?fileId="+encodeURIComponent(sourceSpreadsheetId),{credentials:"same-origin",cache:"no-store"});
+        const importData=await importResponse.json();
+        if(!importResponse.ok)throw new Error(importData.error||"Source worksheet ka data import nahi hua.");
+        const sourceModule=(importData.modules||[]).find(item=>item.sourceWorksheet===sourceWorksheet);
+        if(!sourceModule)throw new Error("Selected worksheet mein header/data nahi mila ya worksheet import nahi hui.");
+        newM.columns=sourceModule.columns;newM.records=sourceModule.records;newM.statusOptions=sourceModule.statusOptions||statusOptions;
+      }
+      modules.push(newM);expectedId=newM.id;
+    }
+    renderHome();
     if(!pendingSyncInitialized){
       const initResponse=await fetch("/api/pending/google/data/initialize",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({modules})});
       const initData=await initResponse.json();
       if(!initResponse.ok)throw new Error(initData.error||"Pending Tracker initialize nahi hua.");
-      pendingSyncInitialized=true;
+      pendingSyncInitialized=true;pendingSyncRevision=Number(initData.revision)||1;
     }else{
       await persistPendingTrackerData();
     }
     const verifyResponse=await fetch("/api/pending/google/data",{credentials:"same-origin",cache:"no-store"});
     const verifyData=await verifyResponse.json();
     if(!verifyResponse.ok)throw new Error(verifyData.error||"Save ke baad data verify nahi hua.");
-    const expectedId=editingModId||modules[modules.length-1]?.id;
-    if(!(verifyData.modules||[]).some(item=>item.id===expectedId))throw new Error("Save request ke baad Google Sheet se category wapas nahi mili. Active spreadsheet/metadata check karna hoga.");
+    if(!(verifyData.modules||[]).some(item=>item.id===expectedId))throw new Error("Save request ke baad Google Sheet se category wapas nahi mili.");
+    pendingSyncRevision=Number(verifyData.revision)||pendingSyncRevision;
+    if(editingModId&&curModuleId===editingModId){
+      document.getElementById('mvTitle').textContent=name;
+      const ic=document.getElementById('mvIcon');ic.style.background=selectedColor+'22';ic.style.color=selectedColor;ic.innerHTML=`<i class="fas ${selectedIcon}"></i>`;
+    }
+    closeM('addModModal');
     toast('ok',name+' category Google Sheet me save aur verify ho gayi!');
-  }catch(error){toast('err','Category save/verify error: '+error.message);}
+  }catch(error){
+    modules=previousModules;
+    renderHome();
+    if(curModuleId)renderModuleTable();
+    toast('err','Category save/verify error: '+error.message);
+  }
 }
 
 async function deleteModule(mid){
@@ -1222,6 +1223,7 @@ async function importAllPendingWorksheets(){
   if(!confirm("Selected Spreadsheet ki sabhi Worksheets alag Categories ke roop mein import hongi. Pehli row headers aur baaki rows records banengi. Continue?"))return;
   const button=document.getElementById("importAllWorksheetsBtn");
   if(button){button.disabled=true;button.textContent="Import ho raha hai...";}
+  const previousModules=JSON.parse(JSON.stringify(modules));
   try{
     const response=await fetch("/api/pending/google/import-all?fileId="+encodeURIComponent(fileId),{credentials:"same-origin",cache:"no-store"});
     const result=await response.json();if(!response.ok)throw new Error(result.error||"Worksheets import nahi hui.");
@@ -1234,15 +1236,17 @@ async function importAllPendingWorksheets(){
     if(!pendingSyncInitialized){
       const init=await fetch("/api/pending/google/data/initialize",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({modules})});
       const initData=await init.json();if(!init.ok)throw new Error(initData.error||"Pending Tracker initialize nahi hua.");
-      pendingSyncInitialized=true;
+      pendingSyncInitialized=true;pendingSyncRevision=Number(initData.revision)||1;
     }else{
       await persistPendingTrackerData();
     }
     await loadPendingTrackerData();
     const count=fresh.reduce((n,m)=>n+m.records.length,0);
     toast("ok",fresh.length+" Worksheets import hui; "+count+" records aaye.");
-  }catch(error){toast("err",error.message||"Import failed.");}
-  finally{if(button){button.disabled=false;button.innerHTML='<i class="fas fa-file-import"></i> Import All Worksheets';}}
+  }catch(error){
+    modules=previousModules;renderHome();
+    toast("err","Import save nahi hua; local changes restore kar diye. "+error.message);
+  }finally{if(button){button.disabled=false;button.innerHTML='<i class="fas fa-file-import"></i> Import All Worksheets';}}
 }
 async function initializePendingTracker(){
   if(!confirm("Is spreadsheet mein Pending Tracker ke naye tabs banaye jayenge. Maujooda tabs/data ko nahi badla jayega. Continue?"))return;
