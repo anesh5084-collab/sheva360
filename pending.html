@@ -732,6 +732,22 @@ function getModuleFilteredRecords(m){
   });
 }
 let dashboardConfigs=[];
+let dashboardConfigModuleId=null;
+function dashboardStorageKey(moduleId){return 'seva360_pending_dashboard_v1_'+String(moduleId||'');}
+function loadDashboardConfigs(moduleId){
+  if(dashboardConfigModuleId===moduleId)return;
+  dashboardConfigModuleId=moduleId;
+  try{
+    const saved=localStorage.getItem(dashboardStorageKey(moduleId));
+    const parsed=saved?JSON.parse(saved):[];
+    dashboardConfigs=Array.isArray(parsed)?parsed.filter(x=>x&&typeof x==='object'&&typeof x.columnId==='string'&&typeof x.metric==='string'&&typeof x.title==='string'):[];
+  }catch(error){dashboardConfigs=[];}
+}
+function saveDashboardConfigs(){
+  if(!dashboardConfigModuleId)return;
+  try{localStorage.setItem(dashboardStorageKey(dashboardConfigModuleId),JSON.stringify(dashboardConfigs));}
+  catch(error){toast('err','Dashboard save nahi ho paya. Browser storage space/settings check karein.');}
+}
 function getDashboardColumns(m){
   return [...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
 }
@@ -779,22 +795,27 @@ function confirmDashboardColumn(){
     if(!vals.length){toast('warn','Is column mein numeric data nahi mila.');return;}
   }
   dashboardConfigs.push({id:'dbx_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),columnId,metric,title,filterValue});
+  dashboardConfigModuleId=m.id;
+  saveDashboardConfigs();
   closeM('dashboardColumnModal');
   renderCustomDashboard();
 }
 function removeDashboardBox(id){
   dashboardConfigs=dashboardConfigs.filter(x=>x.id!==id);
+  saveDashboardConfigs();
   renderCustomDashboard();
 }
 function renderCustomDashboard(moduleOverride,recordsOverride){
   const m=moduleOverride||modules.find(x=>x.id===curModuleId);
   if(!m)return;
+  loadDashboardConfigs(m.id);
   const records=recordsOverride||getModuleFilteredRecords(m);
   const summary=document.getElementById('dashboardSummary');
   const results=document.getElementById('dashboardResults');
   if(!summary||!results)return;
   const columns=getDashboardColumns(m);
   dashboardConfigs=dashboardConfigs.filter(cfg=>columns.some(c=>c.id===cfg.columnId));
+  saveDashboardConfigs();
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
   if(!dashboardConfigs.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar custom dashboard box banayein.</div>';return;}
   results.innerHTML='<div class="dashboard-column-cards">'+dashboardConfigs.map(cfg=>{
