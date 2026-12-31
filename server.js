@@ -872,9 +872,15 @@ app.put("/api/pending/google/data", requireAuth, async (req, res, next) => {
     const metaProp = props.find(x => x.title === PENDING_META_TAB);
     if (!metaProp) return res.status(409).json({ error: "Sheet initialize nahi hai. Pehle Initialize karein." });
     const metaRes = await sheets.spreadsheets.values.get({ spreadsheetId: fileId, range: "'" + PENDING_META_TAB + "'!A1" });
+    const rawMeta = metaRes.data.values?.[0]?.[0] || "";
     let oldMeta;
-    try { oldMeta = JSON.parse(metaRes.data.values?.[0]?.[0] || ""); } catch (_) {}
-    if (!oldMeta || oldMeta.version !== 1 || !Array.isArray(oldMeta.modules)) return res.status(409).json({ error: "Metadata invalid hai; data overwrite nahi kiya gaya." });
+    if (!rawMeta.trim()) {
+      // Recover an empty metadata tab using the category modules currently submitted by the app.
+      oldMeta = { version: 1, modules: [] };
+    } else {
+      try { oldMeta = JSON.parse(rawMeta); } catch (_) { throw Object.assign(new Error("Metadata mein invalid data hai; overwrite nahi kiya gaya."), { status: 409 }); }
+      if (!oldMeta || oldMeta.version !== 1 || !Array.isArray(oldMeta.modules)) throw Object.assign(new Error("Metadata format unsupported hai; overwrite nahi kiya gaya."), { status: 409 });
+    }
     const oldById = new Map(oldMeta.modules.map(m => [m.id, m]));
     const addRequests = [];
     const newMetaModules = modules.map(m => {
@@ -882,27 +888,35 @@ app.put("/api/pending/google/data", requireAuth, async (req, res, next) => {
       let tab = old?.tab;
       if (tab && !props.some(p => p.title === tab)) throw Object.assign(new Error("Category tab missing: " + m.name + ". No data was written."), { status: 409 });
       if (!tab) {
-        tab = pendingSheetTabName(m.id);
-        if (props.some(p => p.title === tab)) throw Object.assign(new Error("Tab name conflict for " + m.name + ". Existing tab was left untouched."), { status: 409 });
-        addRequests.push({ addSheet: { properties: { title: tab } } });
+        const expectedTab = pendingSheetTabName(m.id);
+        if (props.some(p => p.title === expectedTab)) tab = expectedTab;
+        else {
+          tab = expectedTab;
+          addRequests.push({ addSheet: { properties: { title: tab } } });
+        }
       }
       return { id:m.id, name:m.name, desc:String(m.desc||"").slice(0,500), icon:String(m.icon||"").slice(0,100), color:String(m.color||"").slice(0,30), columns:m.columns, statusOptions:Array.isArray(m.statusOptions)?m.statusOptions:["Pending","Chal Raha Hai","Solve Ho Gaya","Band Kar Diya"], sourceSpreadsheetId:m.sourceSpreadsheetId||null, sourceWorksheet:m.sourceWorksheet||null, tab };
     });
     if (addRequests.length) await sheets.spreadsheets.batchUpdate({ spreadsheetId:fileId, requestBody:{ requests:addRequests } });
-    // Removed categories are detached from metadata only; their tabs and rows are retained as an archive.
     const data = [];
     for (const m of modules) {
       const meta = newMetaModules.find(x => x.id === m.id);
       const header = ["recordId","status","note","createdAt", ...m.columns.map(c => "data:" + c.id)];
       const rows = [header];
-      for (const r of m.records) rows.push([String(r.id), String(r.status||"pending"), String(r.note||""), String(r.createdAt||""), ...m.columns.map(c => String((r.data||{})[c.id] ?? ""))]);
-      const range = "'" + meta.tab.replace(/'/g, "''") + "'!A1";
-      data.push({ range, values: rows });
+      for (const record of m.records) rows.push([String(record.id), String(record.status||"pending"), String(record.note||""), String(record.createdAt||""), ...m.columns.map(c => String((record.data||{})[c.id] ?? ""))]);
+      data.push({ range:"'" + meta.tab.replace(/'/g, "''") + "'!A1", values:rows });
     }
+    data.push({ range:"'" + PENDING_META_TAB + "'!A1", values:[[JSON.stringify({version:1,modules:newMetaModules})]] });
     for (const entry of data) await sheets.spreadsheets.values.clear({ spreadsheetId:fileId, range:entry.range.replace("A1","A1:ZZ5001") });
     await sheets.spreadsheets.values.batchUpdate({ spreadsheetId:fileId, valueInputOption:"RAW", requestBody:{ data } });
-    await sheets.spreadsheets.values.update({ spreadsheetId:fileId, range:"'" + PENDING_META_TAB + "'!A1", valueInputOption:"RAW", requestBody:{ values:[[JSON.stringify({version:1,modules:newMetaModules})]] } });
-    res.json({ success:true, savedAt:new Date().toISOString() });
+    const verify = await sheets.spreadsheets.values.get({ spreadsheetId:fileId, range:"'" + PENDING_META_TAB + "'!A1" });
+    const verifyRaw = verify.data.values?.[0]?.[0] || "";
+    let verifyMeta;
+    try { verifyMeta = JSON.parse(verifyRaw); } catch (_) {}
+    if (!verifyMeta || verifyMeta.version !== 1 || !Array.isArray(verifyMeta.modules) || verifyMeta.modules.length !== newMetaModules.length || newMetaModules.some(m => !verifyMeta.modules.some(v => v.id === m.id && v.tab === m.tab))) {
+      throw Object.assign(new Error("Google Sheets ne metadata write verify nahi kiya. A1 read-back mismatch."), { status: 502 });
+    }
+    res.json({ success:true, savedAt:new Date().toISOString(), verified:true, categoryCount:verifyMeta.modules.length });
   } catch (error) { next(error); }
 });
 
