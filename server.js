@@ -783,11 +783,16 @@ app.get("/api/pending/google/sheet-headers", requireAuth, async (req, res, next)
 function pendingValidateModules(modules) {
   if (!Array.isArray(modules) || modules.length > 100) throw Object.assign(new Error("Invalid category data."), { status: 400 });
   const moduleIds = new Set();
+  let totalRecords = 0;
+  let totalCells = 0;
   for (const m of modules) {
     if (!m || typeof m !== "object" || Array.isArray(m)) throw Object.assign(new Error("Invalid category data."), { status: 400 });
     if (typeof m.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(m.id) || moduleIds.has(m.id)) throw Object.assign(new Error("Category ID invalid or duplicate hai."), { status: 400 });
     moduleIds.add(m.id);
     if (typeof m.name !== "string" || !m.name.trim() || m.name.length > 120 || !Array.isArray(m.columns) || !Array.isArray(m.records) || m.columns.length > 100 || m.records.length > 5000) throw Object.assign(new Error("Invalid category or record data."), { status: 400 });
+    totalRecords += m.records.length;
+    totalCells += m.records.length * Math.max(1, m.columns.length);
+    if (totalRecords > 20000 || totalCells > 500000) throw Object.assign(new Error("Pending Tracker data limit se zyada hai. Categories/records ko chhote batches mein rakhein."), { status: 413 });
     const columnIds = new Set();
     for (const c of m.columns) {
       if (!c || typeof c !== "object" || typeof c.id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(c.id) || columnIds.has(c.id)) throw Object.assign(new Error("Column ID invalid or duplicate hai: " + m.name), { status: 400 });
@@ -798,7 +803,7 @@ function pendingValidateModules(modules) {
     if (m.statusOptions !== undefined && (!Array.isArray(m.statusOptions) || m.statusOptions.length > 100 || m.statusOptions.some(v => typeof v !== "string" || !v.trim() || v.length > 120))) throw Object.assign(new Error("Status options invalid hain: " + m.name), { status: 400 });
     const recordIds = new Set();
     for (const r of m.records) {
-      if (!r || typeof r !== "object" || Array.isArray(r) || (typeof r.id !== "string" && typeof r.id !== "number")) throw Object.assign(new Error("Record ID invalid hai: " + m.name), { status: 400 });
+      if (!r || typeof r !== "object" || Array.isArray(r) || (typeof r.id !== "string" && (typeof r.id !== "number" || !Number.isFinite(r.id)))) throw Object.assign(new Error("Record ID invalid hai: " + m.name), { status: 400 });
       const recordId = String(r.id);
       if (!recordId || recordId.length > 100 || recordIds.has(recordId)) throw Object.assign(new Error("Record ID duplicate ya invalid hai: " + m.name), { status: 400 });
       recordIds.add(recordId);
