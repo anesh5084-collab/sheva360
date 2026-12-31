@@ -668,7 +668,7 @@ function renderHome(){
 // ══════════════════════════════════════════
 async function openModule(mid){
   curModuleId = mid;
-  dashboardConfigs=[];dashboardConfigModuleId=mid;dashboardConfigsLoaded=false;dashboardConfigsLoading=true;
+  dashboardConfigs=[];dashboardConfigModuleId=null;dashboardConfigsLoaded=false;dashboardConfigsLoading=false;
   const m = modules.find(x=>x.id===mid); if(!m)return;
   document.getElementById('homeView').style.display='none';
   document.getElementById('moduleView').style.display='block';
@@ -690,8 +690,10 @@ async function openModule(mid){
   valueFilter.innerHTML='<option value="">Pehle Header Chunein</option>';
   valueFilter.value='';
   valueFilter.disabled=true;
-  renderModuleTable();
+  // Load the saved dashboard layout before the first full table/dashboard render.
   await loadDashboardConfigs(mid);
+  if(curModuleId!==mid)return;
+  renderModuleTable();
   renderCustomDashboard(m,getModuleFilteredRecords(m));
 }
 
