@@ -757,8 +757,11 @@ function loadDashboardConfigs(moduleId){
       }
       dashboardConfigsLoaded=true;
     }catch(error){
-      dashboardConfigs=[];dashboardConfigsLoadError=error;
-      toast('err','Dashboard settings load nahi hui: '+error.message);
+      const message=error&&typeof error.message==='string'&&error.message.trim()
+        ?error.message
+        :(typeof error==='string'?error:JSON.stringify(error)||String(error)||'Unknown network/server error');
+      dashboardConfigs=[];dashboardConfigsLoadError=new Error(message);
+      toast('err','Dashboard settings load nahi hui: '+message);
     }finally{
       dashboardConfigsLoading=false;
       if(curModuleId===moduleId)renderCustomDashboard();
@@ -788,7 +791,11 @@ async function openDashboardColumnPopup(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
   if(dashboardConfigsLoading)await dashboardConfigsLoadPromise;
   if(!dashboardConfigsLoaded){
-    toast('err','Dashboard load error: '+(dashboardConfigsLoadError?.message||'Unknown error')+' (API /api/pending/dashboard-configs).');
+    await loadDashboardConfigs(m.id);
+  }
+  if(!dashboardConfigsLoaded){
+    const message=dashboardConfigsLoadError&&dashboardConfigsLoadError.message?dashboardConfigsLoadError.message:'Server se response nahi mila. Render deployment aur login session check karein.';
+    toast('err','Dashboard load error: '+message);
     return;
   }
   const picker=document.getElementById('dashboardColumnPicker');
