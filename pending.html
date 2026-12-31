@@ -244,6 +244,18 @@ textarea.fc{resize:vertical;}
 .dashboard-kpi strong{display:block;font-family:'Rajdhani',sans-serif;font-size:22px;color:var(--text)}
 .dashboard-kpi span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
 .dashboard-results{display:grid;gap:8px}
+.dashboard-column-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+.dashboard-column-card{min-width:0;background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:12px;padding:13px}
+.dashboard-column-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:5px;border-bottom:1px solid var(--border)}
+.dashboard-column-card-title{font-size:15px;font-weight:700;color:var(--accent);overflow-wrap:anywhere}
+.dashboard-column-card-meta{font-size:10px;color:var(--muted)}
+.dashboard-column-values{display:grid;gap:10px}
+.dashboard-column-value-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.dashboard-column-value-row .dashboard-track{grid-column:1/-1}
+.dashboard-column-value-stat{display:flex;gap:6px;align-items:baseline;font-variant-numeric:tabular-nums}
+.dashboard-column-value-stat strong{font-size:13px}
+.dashboard-column-value-stat span{font-size:10px;color:var(--muted)}
+
 .dashboard-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,2fr) 85px;gap:10px;align-items:center;font-size:12px}
 .dashboard-value{overflow-wrap:anywhere}
 .dashboard-track{height:10px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden}
@@ -763,20 +775,26 @@ function renderCustomDashboard(moduleOverride,recordsOverride){
   const chosen=dashboardSelectedColumnIds.map(id=>columns.find(c=>c.id===id)).filter(Boolean);
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
   if(!chosen.length){results.innerHTML='<div class="dashboard-empty">Upar + dabakar dashboard ke liye column chunein.</div>';return;}
-  const grouped=new Map();let blank=0;
-  records.forEach(record=>{
-    const values=chosen.map(col=>String(col.id==='__status__'?(record.status??''):(record.data?.[col.id]??'')).trim()||'(Khali)');
-    if(values.some(v=>v==='(Khali)'))blank++;
-    const key=JSON.stringify(values);const item=grouped.get(key)||{values,count:0};item.count++;grouped.set(key,item);
-  });
-  const entries=[...grouped.values()].sort((a,b)=>b.count-a.count||JSON.stringify(a.values).localeCompare(JSON.stringify(b.values),undefined,{numeric:true,sensitivity:'base'}));
-  const max=Math.max(1,...entries.map(x=>x.count));
-  summary.innerHTML+='<div class="dashboard-kpi"><strong>'+entries.length+'</strong><span>Unique Combinations</span></div><div class="dashboard-kpi"><strong>'+blank+'</strong><span>Records with blank value</span></div>';
-  if(!entries.length){results.innerHTML='<div class="dashboard-empty">Chune hue columns mein data nahi hai.</div>';return;}
-  const gridTemplate='repeat('+chosen.length+',minmax(0,1fr)) 100px';
-  results.innerHTML='<div style="font-size:12px;font-weight:700;margin:2px 0 8px">Column combination ke hisab se records</div>'+
-    '<div style="display:grid;grid-template-columns:'+gridTemplate+';gap:8px;font-size:10px;color:var(--muted);font-weight:700;padding-bottom:6px;border-bottom:1px solid var(--border)">'+chosen.map(c=>'<div>'+escapeReportHtml(c.name)+'</div>').join('')+'<div style="text-align:right">Records</div></div>'+
-    entries.map(item=>'<div class="dashboard-group-line" style="display:grid;grid-template-columns:'+gridTemplate+';gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px">'+item.values.map(v=>'<div class="dashboard-value" title="'+escapeReportHtml(v)+'">'+escapeReportHtml(v)+'</div>').join('')+'<div><div class="dashboard-count">'+item.count+' ('+((item.count/Math.max(1,records.length))*100).toFixed(1)+'%)</div><div class="dashboard-track"><div class="dashboard-fill" style="width:'+((item.count/max)*100).toFixed(1)+'%"></div></div></div></div>').join('');
+  results.innerHTML='<div class="dashboard-column-cards">'+chosen.map(col=>{
+    const counts=new Map();let blank=0;
+    records.forEach(record=>{
+      const raw=col.id==='__status__'?(record.status??''):(record.data?.[col.id]??'');
+      const value=String(raw).trim();
+      if(!value){blank++;return;}
+      counts.set(value,(counts.get(value)||0)+1);
+    });
+    const entries=[...counts.entries()].sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0],undefined,{numeric:true,sensitivity:'base'}));
+    const max=Math.max(1,...entries.map(x=>x[1]));
+    return '<section class="dashboard-column-card">'+
+      '<div class="dashboard-column-card-head"><div class="dashboard-column-card-title">'+escapeReportHtml(col.name)+'</div>'+
+      '<div class="dashboard-column-card-meta">'+entries.length+' alag values · '+blank+' khali</div></div>'+
+      (entries.length?'<div class="dashboard-column-values">'+entries.map(([value,count])=>
+        '<div class="dashboard-column-value-row"><div class="dashboard-value" title="'+escapeReportHtml(value)+'">'+escapeReportHtml(value)+'</div>'+
+        '<div class="dashboard-column-value-stat"><strong>'+count+'</strong><span>'+((count/Math.max(1,records.length))*100).toFixed(1)+'%</span></div>'+
+        '<div class="dashboard-track"><div class="dashboard-fill" style="width:'+((count/max)*100).toFixed(1)+'%"></div></div></div>').join('')+
+      '</div>':'<div class="dashboard-empty">Is column mein data nahi hai.</div>')+
+      '</section>';
+  }).join('')+'</div>';
 }
 function renderModuleTable(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
