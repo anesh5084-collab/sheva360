@@ -537,7 +537,8 @@ app.get("/api/pending/dashboard-configs", requireAuth, async (req, res, next) =>
   try {
     const moduleId = String(req.query.moduleId || "").trim();
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(moduleId)) return res.status(400).json({error:"Invalid category id."});
-    const account = await User.findById(req.user._id).select("pendingDashboardConfigs").lean();
+    const account = await User.findById(req.session.userId).select("pendingDashboardConfigs").lean();
+    if (!account) return res.status(401).json({error:"Login session expired. Please login again."});
     const item = (account?.pendingDashboardConfigs || []).find(x => x.moduleId === moduleId);
     res.set("Cache-Control", "no-store");
     res.json({moduleId, configs:Array.isArray(item?.configs) ? item.configs : []});
@@ -565,8 +566,8 @@ app.put("/api/pending/dashboard-configs", requireAuth, async (req, res, next) =>
       seen.add(id);
       return {id,columnId,metric,title,filterValue};
     });
-    const account = await User.findById(req.user._id);
-    if (!account) return res.status(401).json({error:"Account unavailable."});
+    const account = await User.findById(req.session.userId);
+    if (!account) return res.status(401).json({error:"Login session expired. Please login again."});
     const current = Array.isArray(account.pendingDashboardConfigs) ? account.pendingDashboardConfigs : [];
     account.pendingDashboardConfigs = [
       ...current.filter(x => x.moduleId !== moduleId),
