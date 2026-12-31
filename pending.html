@@ -393,7 +393,14 @@ textarea.fc{resize:vertical;}
 <div class="moverlay" id="customReportModal">
   <div class="modal wide">
     <div class="mhdr"><div class="mtitle"><i class="fas fa-file-pdf"></i> Custom Report</div><button class="mclose" onclick="closeM('customReportModal')"><i class="fas fa-times"></i></button></div>
-    <div class="fg"><label class="fl">Report mein Categories</label><div id="reportCategoryChoices" style="display:grid;gap:8px;max-height:180px;overflow:auto"></div></div>
+    <div class="fg"><label class="fl">Report mein Category</label><div id="reportCategoryChoices" style="display:grid;gap:8px;max-height:100px;overflow:auto"></div></div>
+    <div class="fg"><label class="fl">Report mein kaun-se Columns rakhein?</label>
+      <div style="display:flex;gap:8px;margin:6px 0 10px">
+        <button type="button" class="btn btn-out" onclick="setReportColumns(true)">Sabhi Select</button>
+        <button type="button" class="btn btn-out" onclick="setReportColumns(false)">Sabhi Hatayein</button>
+      </div>
+      <div id="reportColumnChoices" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:220px;overflow:auto;padding:10px;border:1px solid var(--border);border-radius:10px"></div>
+    </div>
     <div class="fg"><label class="fl">Status Filter</label><select class="fc" id="reportStatus"><option value="">Sabhi Status</option><option value="pending">Pending</option><option value="progress">Chal Raha Hai</option><option value="solved">Solve Ho Gaya</option><option value="closed">Band Kar Diya</option></select></div>
     <div class="fg"><label class="fl">Report Format</label><select class="fc" id="reportLayout"><option value="combined">Sabhi selected Categories ek hi report mein</option><option value="separate">Har Category ka alag section/page</option></select></div>
     <div class="fg"><label class="fl">Report Title</label><input class="fc" id="reportTitle" value="SEVA360 Pending Tracker Report"/></div>
@@ -943,10 +950,20 @@ function openCustomReport(onlyId){
   const box=document.getElementById('reportCategoryChoices');
   const reportModules=onlyId?modules.filter(m=>m.id===onlyId):modules;
   box.innerHTML=reportModules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" checked> '+escapeReportHtml(m.name)+'</label>').join('');
+  const columnBox=document.getElementById('reportColumnChoices');
+  columnBox.innerHTML=reportModules.map(m=>'<div style="grid-column:1/-1;font-weight:700;color:var(--gold);margin-top:4px">'+escapeReportHtml(m.name)+'</div>'+m.columns.filter(c=>c.type!=='status').map(c=>'<label style="display:flex;gap:7px;align-items:center;min-width:0"><input type="checkbox" class="report-column-check" data-module="'+escapeReportHtml(m.id)+'" value="'+escapeReportHtml(c.id)+'" checked><span style="overflow-wrap:anywhere">'+escapeReportHtml(c.name)+'</span></label>').join('')).join('');
   document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
   const reportStatuses=[...new Set(reportModules.flatMap(m=>m.statusOptions||['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya']))];
   document.getElementById('reportStatus').innerHTML='<option value="">Sabhi Status</option>'+reportStatuses.map(st=>'<option value="'+escapeReportHtml(st)+'">'+escapeReportHtml(st)+'</option>').join('');
   document.getElementById('customReportModal').classList.add('show');
+}
+function setReportColumns(checked){
+  document.querySelectorAll('.report-column-check').forEach(input=>{input.checked=!!checked;});
+}
+function getSelectedReportColumns(module){
+  const inputs=[...document.querySelectorAll('.report-column-check[data-module="'+CSS.escape(String(module.id))+'"]')];
+  if(!inputs.length)return module.columns.filter(c=>c.type!=='status');
+  return module.columns.filter(c=>c.type!=='status'&&inputs.some(input=>input.value===c.id&&input.checked));
 }
 function escapeReportHtml(value){
   return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -991,11 +1008,13 @@ function generateCustomReport(){
   const separate=document.getElementById('reportLayout').value==='separate';
   const title=document.getElementById('reportTitle').value.trim()||'SEVA360 Pending Tracker Report';
   const chosen=modules.filter(m=>ids.includes(m.id));
+  const emptyColumnModule=chosen.find(m=>!getSelectedReportColumns(m).length);
+  if(emptyColumnModule){toast('warn',emptyColumnModule.name+' ke liye kam se kam ek column select karein.');return;}
   const esc=escapeReportHtml;
   const sections=chosen.map((m,index)=>{
     // Include every Google Sheet column in the report, including ID/auto columns,
     // so the report matches the complete data shown in the category table.
-    const cols=m.columns.filter(c=>c.type!=='status');
+    const cols=getSelectedReportColumns(m);
     const baseRecords=reportOnlyModuleId===m.id?getModuleFilteredRecords(m):[...(m.records||[])];
     const records=baseRecords.filter(r=>!status||String(r.status||'')===status);
     const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+'<td>'+esc(({pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'}[r.status]||r.status||'Pending'))+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
@@ -1015,7 +1034,10 @@ function downloadWordReport(){
   const separate=document.getElementById('reportLayout').value==='separate';
   const title=document.getElementById('reportTitle').value.trim()||'SEVA360 Pending Tracker Report';
   const esc=escapeReportHtml;
-  const sections=modules.filter(m=>ids.includes(m.id)).map((m,index)=>{
+  const chosenModules=modules.filter(m=>ids.includes(m.id));
+  const emptyColumnModule=chosenModules.find(m=>!getSelectedReportColumns(m).length);
+  if(emptyColumnModule){toast('warn',emptyColumnModule.name+' ke liye kam se kam ek column select karein.');return;}
+  const sections=chosenModules.map((m,index)=>{
     // Keep Word export identical to the full category table, including ID/auto columns.
     const cols=m.columns.filter(c=>c.type!=='status');
     const baseRecords=reportOnlyModuleId===m.id?getModuleFilteredRecords(m):[...(m.records||[])];
