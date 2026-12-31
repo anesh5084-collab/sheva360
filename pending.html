@@ -890,9 +890,9 @@ function renderCustomDashboard(moduleOverride,recordsOverride){
     }
     const opLabel={filter:'FILTER',sum:'SUM',count:'COUNT',average:'AVERAGE',unique:'UNIQUE'}[cfg.metric]||cfg.metric.toUpperCase();
     return '<section class="dashboard-column-card">'+
-      '<div class="dashboard-column-card-head"><div><div class="dashboard-column-card-title">'+escapeReportHtml(cfg.title)+'</div><div class="dashboard-column-card-meta">'+escapeReportHtml(col.name)+' · '+opLabel+(cfg.metric==='filter'?' · '+escapeReportHtml(cfg.filterValue):'')+'</div></div>'+
+      '<div class="dashboard-column-card-head"><div><div class="dashboard-column-card-title">'+escapeReportHtml(cfg.title)+'</div></div>'+
       '<button type="button" class="btn btn-out" onclick="removeDashboardBox(\''+String(cfg.id).replace(/[^a-zA-Z0-9_-]/g,'')+'\')" title="Box hatayein" aria-label="Box hatayein"><i class="fas fa-times"></i></button></div>'+
-      '<div class="dashboard-numeric-grid"><div class="dashboard-numeric-item dashboard-primary-metric"><strong>'+metricValue+'</strong></div></div>'+
+      '<div class="dashboard-numeric-grid"><div class="dashboard-numeric-item dashboard-primary-metric"><strong>'+metricValue+'</strong><span>'+escapeReportHtml(cfg.title)+'</span><small>'+opLabel+(cfg.metric==='filter'?' · '+escapeReportHtml(cfg.filterValue):'')+'</small></div></div>'+
       '<div class="dashboard-column-card-meta" style="margin-top:8px">'+escapeReportHtml(detail)+'</div></section>';
   }).join('')+'</div>';
 }
