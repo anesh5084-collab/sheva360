@@ -828,7 +828,12 @@ app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, ne
     const sheets = await pendingSheetsClient(req);
     const book = await sheets.spreadsheets.get({ spreadsheetId: fileId, fields: "sheets(properties(sheetId,title))" });
     const props = (book.data.sheets || []).map(x => x.properties);
-    if (props.some(x => x.title === PENDING_META_TAB)) return res.status(409).json({ error: "Pending Tracker pehle se initialize hai. Page refresh karein." });
+    const existingMetaTab = props.find(x => x.title === PENDING_META_TAB);
+    if (existingMetaTab) {
+      const existingMetaValue = await sheets.spreadsheets.values.get({ spreadsheetId:fileId, range:"'" + PENDING_META_TAB + "'!A1" });
+      const existingRaw = existingMetaValue.data.values?.[0]?.[0] || "";
+      if (existingRaw.trim()) return res.status(409).json({ error: "Pending Tracker metadata mein pehle se data hai. Existing data ko overwrite nahi kiya gaya." });
+    }
     const submitted = Array.isArray(req.body.modules) ? req.body.modules : [];
     const modules = submitted.length ? submitted.map(m => ({
       id: String(m.id || ""), name: String(m.name || "").slice(0,120), desc: String(m.desc || "").slice(0,500),
@@ -842,7 +847,7 @@ app.post("/api/pending/google/data/initialize", requireAuth, async (req, res, ne
       { id: "mod_gum", name: "Pending Gum Insaan", desc: "Lapata / gumshuda vyaktiyon ke mamle", icon: "fa-user-slash", color: "#3498db", columns: [{id:"status",name:"Status",type:"status",required:true,fixed:true},{id:"note",name:"Note",type:"text",required:false,fixed:true}], records:[] }
     ];
     pendingValidateModules(modules);
-    const requests = [{ addSheet: { properties: { title: PENDING_META_TAB, hidden: true } } }];
+    const requests = existingMetaTab ? [] : [{ addSheet: { properties: { title: PENDING_META_TAB, hidden: true } } }];
     for (const m of modules) {
       m.tab = pendingSheetTabName(m.id);
       if (props.some(x => x.title === m.tab)) return res.status(409).json({ error: "Sheet tab " + m.tab + " pehle se maujood hai. Existing data safe hai; doosri spreadsheet select karein." });
