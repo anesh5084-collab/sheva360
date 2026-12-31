@@ -331,10 +331,11 @@ textarea.fc{resize:vertical;}
       <div class="dashboard-heading">
         <div><div class="dashboard-title"><i class="fas fa-chart-bar"></i> Custom Dashboard</div>
         <div class="dashboard-subtitle">Google Sheet ke kisi bhi column ke hisab se record analysis</div></div>
-        <div class="dashboard-control">
-          <label for="dashboardColumn1">Group 1</label><select class="fsel" id="dashboardColumn1" onchange="renderCustomDashboard()"><option value="">Column chunein</option></select>
-          <label for="dashboardColumn2">Group 2</label><select class="fsel" id="dashboardColumn2" onchange="renderCustomDashboard()"><option value="">Optional</option></select>
-          <label for="dashboardColumn3">Group 3</label><select class="fsel" id="dashboardColumn3" onchange="renderCustomDashboard()"><option value="">Optional</option></select>
+        <div class="dashboard-control" id="dashboardColumnControls">
+          <div id="dashboardColumnSelectors" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select class="fsel dashboard-column-select" onchange="renderCustomDashboard()"><option value="">Group 1 — Column chunein</option></select>
+          </div>
+          <button type="button" class="btn btn-out" id="addDashboardColumnBtn" onclick="addDashboardColumn()"><i class="fas fa-plus"></i> Column Jodein</button>
         </div>
       </div>
       <div class="dashboard-summary" id="dashboardSummary"></div>
@@ -703,23 +704,56 @@ function getModuleFilteredRecords(m){
     return matchesFilter&&(!q||searchable.includes(q));
   });
 }
+function addDashboardColumn(){
+  const m=modules.find(x=>x.id===curModuleId);if(!m)return;
+  const columns=[...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
+  const wrap=document.getElementById('dashboardColumnSelectors');
+  if(!wrap)return;
+  const selects=[...wrap.querySelectorAll('.dashboard-column-select')];
+  const used=selects.map(x=>x.value).filter(Boolean);
+  const available=columns.filter(c=>!used.includes(c.id));
+  if(!available.length){toast('warn','Ab koi naya column available nahi hai.');return;}
+  const index=selects.length+1;
+  const select=document.createElement('select');
+  select.className='fsel dashboard-column-select';
+  select.setAttribute('aria-label','Dashboard Group '+index);
+  select.onchange=renderCustomDashboard;
+  select.innerHTML='<option value="">Group '+index+' — Column chunein</option>'+available.map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
+  wrap.appendChild(select);
+  renderCustomDashboard();
+}
+function removeDashboardColumn(button){
+  const wrap=document.getElementById('dashboardColumnSelectors');
+  const selects=wrap?[...wrap.querySelectorAll('.dashboard-column-select')]:[];
+  if(selects.length<=1)return;
+  button.closest('.dashboard-column-item')?.remove();
+  renderCustomDashboard();
+}
 function renderCustomDashboard(moduleOverride,recordsOverride){
   const m=moduleOverride||modules.find(x=>x.id===curModuleId);
   if(!m)return;
   const records=recordsOverride||getModuleFilteredRecords(m);
-  const selects=[1,2,3].map(n=>document.getElementById('dashboardColumn'+n));
+  const wrap=document.getElementById('dashboardColumnSelectors');
   const summary=document.getElementById('dashboardSummary');
   const results=document.getElementById('dashboardResults');
-  if(selects.some(x=>!x)||!summary||!results)return;
+  const addButton=document.getElementById('addDashboardColumnBtn');
+  if(!wrap||!summary||!results)return;
   const columns=[...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
+  let selects=[...wrap.querySelectorAll('.dashboard-column-select')];
+  if(!selects.length){
+    const select=document.createElement('select');select.className='fsel dashboard-column-select';select.onchange=renderCustomDashboard;wrap.appendChild(select);selects=[select];
+  }
   selects.forEach((select,index)=>{
     const previous=select.value;
     const used=selects.slice(0,index).map(x=>x.value).filter(Boolean);
-    select.innerHTML=(index===0?'<option value="">Column chunein</option>':'<option value="">Optional — skip</option>')+
+    select.innerHTML='<option value="">Group '+(index+1)+' — '+(index===0?'Column chunein':'Optional')+'</option>'+
       columns.filter(c=>!used.includes(c.id)).map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
     if(columns.some(c=>c.id===previous)&&!used.includes(previous))select.value=previous;
-    else select.value=index===0?(columns[0]?.id||''):'';
+    else select.value=index===0?(columns.find(c=>!used.includes(c.id))?.id||''):'';
   });
+  selects=[...wrap.querySelectorAll('.dashboard-column-select')];
+  const used=selects.map(x=>x.value).filter(Boolean);
+  if(addButton)addButton.disabled=used.length>=columns.length;
   const chosen=selects.map(x=>columns.find(c=>c.id===x.value)).filter(Boolean);
   summary.innerHTML='<div class="dashboard-kpi"><strong>'+records.length+'</strong><span>Filtered Records</span></div>';
   if(!chosen.length){results.innerHTML='<div class="dashboard-empty">Dashboard ke liye kam se kam ek column chunein.</div>';return;}
@@ -728,19 +762,16 @@ function renderCustomDashboard(moduleOverride,recordsOverride){
     const values=chosen.map(col=>String(col.id==='__status__'?(record.status??''):(record.data?.[col.id]??'')).trim()||'(Khali)');
     if(values.some(v=>v==='(Khali)'))blank++;
     const key=JSON.stringify(values);
-    const item=grouped.get(key)||{values,count:0};
-    item.count++;grouped.set(key,item);
+    const item=grouped.get(key)||{values,count:0};item.count++;grouped.set(key,item);
   });
   const entries=[...grouped.values()].sort((a,b)=>b.count-a.count||JSON.stringify(a.values).localeCompare(JSON.stringify(b.values),undefined,{numeric:true,sensitivity:'base'}));
   const max=Math.max(1,...entries.map(x=>x.count));
   summary.innerHTML+='<div class="dashboard-kpi"><strong>'+entries.length+'</strong><span>Unique Combinations</span></div><div class="dashboard-kpi"><strong>'+blank+'</strong><span>Records with blank value</span></div>';
   if(!entries.length){results.innerHTML='<div class="dashboard-empty">Chune hue columns mein data nahi hai.</div>';return;}
+  const gridTemplate='repeat('+chosen.length+',minmax(0,1fr)) 100px';
   results.innerHTML='<div style="font-size:12px;font-weight:700;margin:2px 0 8px">Column combination ke hisab se records</div>'+
-    '<div style="display:grid;grid-template-columns:repeat('+chosen.length+',minmax(0,1fr)) 100px;gap:8px;font-size:10px;color:var(--muted);font-weight:700;padding-bottom:6px;border-bottom:1px solid var(--border)">'+
-    chosen.map(c=>'<div>'+escapeReportHtml(c.name)+'</div>').join('')+'<div style="text-align:right">Records</div></div>'+
-    entries.map(item=>'<div class="dashboard-group-line" style="display:grid;grid-template-columns:repeat('+chosen.length+',minmax(0,1fr)) 100px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px">'+
-      item.values.map(v=>'<div class="dashboard-value" title="'+escapeReportHtml(v)+'">'+escapeReportHtml(v)+'</div>').join('')+
-      '<div><div class="dashboard-count">'+item.count+' ('+((item.count/Math.max(1,records.length))*100).toFixed(1)+'%)</div><div class="dashboard-track"><div class="dashboard-fill" style="width:'+((item.count/max)*100).toFixed(1)+'%"></div></div></div></div>').join('');
+    '<div style="display:grid;grid-template-columns:'+gridTemplate+';gap:8px;font-size:10px;color:var(--muted);font-weight:700;padding-bottom:6px;border-bottom:1px solid var(--border)">'+chosen.map(c=>'<div>'+escapeReportHtml(c.name)+'</div>').join('')+'<div style="text-align:right">Records</div></div>'+
+    entries.map(item=>'<div class="dashboard-group-line" style="display:grid;grid-template-columns:'+gridTemplate+';gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px">'+item.values.map(v=>'<div class="dashboard-value" title="'+escapeReportHtml(v)+'">'+escapeReportHtml(v)+'</div>').join('')+'<div><div class="dashboard-count">'+item.count+' ('+((item.count/Math.max(1,records.length))*100).toFixed(1)+'%)</div><div class="dashboard-track"><div class="dashboard-fill" style="width:'+((item.count/max)*100).toFixed(1)+'%"></div></div></div></div>').join('');
 }
 function renderModuleTable(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
