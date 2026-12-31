@@ -900,12 +900,20 @@ async function saveModule(){
   }catch(error){toast('err','Category save/verify error: '+error.message);}
 }
 
-function deleteModule(mid){
+async function deleteModule(mid){
   const m=modules.find(x=>x.id===mid); if(!m)return;
-  if(!confirm(`"${m.name}" aur iske saare ${m.records.length} records delete ho jayenge. Pakka?`))return;
+  if(!confirm(`"${m.name}" aur iske saare ${m.records.length} records Pending Tracker se hat jayenge. Google Sheet ka original tab aur uska data archive ke roop mein safe rahega. Pakka?`))return;
+  const previousModules=modules;
   modules=modules.filter(x=>x.id!==mid);
   if(curModuleId===mid) goHome(); else renderHome();
-  toast('warn','Category delete kar di gayi'); persistPendingTrackerData();
+  try{
+    await persistPendingTrackerData();
+    toast('ok','Category Pending Tracker se hata di gayi.');
+  }catch(error){
+    modules=previousModules;
+    renderHome();
+    toast('err','Category delete nahi hui: '+error.message);
+  }
 }
 
 // ══════════════════════════════════════════
