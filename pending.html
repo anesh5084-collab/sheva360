@@ -868,6 +868,16 @@ async function saveModule(){
       icon:selectedIcon, color:selectedColor,
       columns:categoryImportedColumns?.length?[...DEFAULT_COLUMNS,...categoryImportedColumns]:[...DEFAULT_COLUMNS], records:[], statusOptions, sourceSpreadsheetId:sourceSpreadsheetId||null, sourceWorksheet:sourceWorksheet||null
     };
+    if(sourceSpreadsheetId && sourceWorksheet){
+      const importResponse=await fetch("/api/pending/google/import-all?fileId="+encodeURIComponent(sourceSpreadsheetId),{credentials:"same-origin",cache:"no-store"});
+      const importData=await importResponse.json();
+      if(!importResponse.ok)throw new Error(importData.error||"Source worksheet ka data import nahi hua.");
+      const sourceModule=(importData.modules||[]).find(item=>item.sourceWorksheet===sourceWorksheet);
+      if(!sourceModule)throw new Error("Selected worksheet mein header/data nahi mila ya worksheet import nahi hui.");
+      newM.columns=sourceModule.columns;
+      newM.records=sourceModule.records;
+      newM.statusOptions=sourceModule.statusOptions||statusOptions;
+    }
     modules.push(newM);
 
   }
