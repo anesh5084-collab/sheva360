@@ -398,8 +398,6 @@ textarea.fc{resize:vertical;}
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Har column ke andar se zaroori values select karein. Jo values select rahengi, report mein wahi records aayenge.</div>
       <div id="reportValueFilters" style="display:grid;gap:8px;max-height:300px;overflow:auto;padding:8px;border:1px solid var(--border);border-radius:10px"></div>
     </div>
-    <div class="fg"><label class="fl">Status Filter</label><select class="fc" id="reportStatus"><option value="">Sabhi Status</option><option value="pending">Pending</option><option value="progress">Chal Raha Hai</option><option value="solved">Solve Ho Gaya</option><option value="closed">Band Kar Diya</option></select></div>
-    <div class="fg"><label class="fl">Report Format</label><select class="fc" id="reportLayout"><option value="combined">Sabhi selected Categories ek hi report mein</option><option value="separate">Har Category ka alag section/page</option></select></div>
     <div class="fg"><label class="fl">Report Title</label><input class="fc" id="reportTitle" value="SEVA360 Pending Tracker Report"/></div>
     <div class="mftr"><button class="btn btn-out" onclick="closeM('customReportModal')">Cancel</button><button class="btn btn-gold" onclick="generateCustomReport()"><i class="fas fa-print"></i> Preview / PDF</button><button class="btn btn-out" onclick="downloadWordReport()"><i class="fas fa-file-word"></i> Word File</button></div>
   </div>
@@ -949,8 +947,6 @@ function openCustomReport(onlyId){
   box.innerHTML=reportModules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" checked> '+escapeReportHtml(m.name)+'</label>').join('');
   renderReportValueFilters(reportModules);
   document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
-  const reportStatuses=[...new Set(reportModules.flatMap(m=>m.statusOptions||['Pending','Chal Raha Hai','Solve Ho Gaya','Band Kar Diya']))];
-  document.getElementById('reportStatus').innerHTML='<option value="">Sabhi Status</option>'+reportStatuses.map(st=>'<option value="'+escapeReportHtml(st)+'">'+escapeReportHtml(st)+'</option>').join('');
   document.getElementById('customReportModal').classList.add('show');
 }
 function renderReportValueFilters(reportModules){
@@ -1030,8 +1026,8 @@ function buildDashboardReportSummary(m){
 function generateCustomReport(){
   const ids=[...document.querySelectorAll('.report-category-check:checked')].map(x=>x.value);
   if(!ids.length){toast('warn','Kam se kam ek Category select karein.');return;}
-  const status=document.getElementById('reportStatus').value;
-  const separate=document.getElementById('reportLayout').value==='separate';
+  const status='';
+  const separate=false;
   const title=document.getElementById('reportTitle').value.trim()||'SEVA360 Pending Tracker Report';
   const chosen=modules.filter(m=>ids.includes(m.id));
   const emptyColumnModule=chosen.find(m=>!getSelectedReportColumns(m).length);
