@@ -707,11 +707,18 @@ function moduleHasStatus(m){return !!(m&&m.columns&&m.columns.some(c=>c.type==='
 function getModuleFilterColumns(m){
   return [...(moduleHasStatus(m)?[{id:'__status__',name:'Status'}]:[]),...m.columns.filter(c=>c.type!=='auto'&&c.type!=='status')];
 }
+function getModuleRecordFieldValue(record,column){
+  if(!record||!column)return '';
+  const raw=column.id==='__status__'
+    ?(record.status??'')
+    :(record.data?.[column.id]??record[column.id]??'');
+  return String(raw).trim();
+}
 function onModuleFieldChange(){
   const m=modules.find(x=>x.id===curModuleId);if(!m)return;
   const field=document.getElementById('modFieldFilter').value;
   const value=document.getElementById('modValueFilter');
-  const col=getModuleFilterColumns(m).find(c=>c.id===field);
+  const col=getModuleFilterColumns(m).find(c=>String(c.id)===String(field));
   if(!col){
     value.innerHTML='<option value="">Pehle Header Chunein</option>';
     value.value='';
@@ -719,8 +726,8 @@ function onModuleFieldChange(){
     renderModuleTable();
     return;
   }
-  const rawValues=(m.records||[]).map(r=>String(col.id==='__status__'?(r.status??''):(r.data?.[col.id]??'')).trim());
-  const values=[...new Set(rawValues.filter(v=>v!==''))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+  const values=[...new Set((m.records||[]).map(r=>getModuleRecordFieldValue(r,col)).filter(v=>v!==''))]
+    .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
   value.innerHTML='<option value="">Sabhi Values</option>'+values.map(v=>'<option value="'+escapeReportHtml(v)+'">'+escapeReportHtml(v)+'</option>').join('');
   value.value='';
   value.disabled=false;
@@ -732,12 +739,12 @@ function getModuleFilteredRecords(m){
   const q=(document.getElementById('modSearch')?.value||'').trim().toLowerCase();
   const fieldFilter=document.getElementById('modFieldFilter');
   const valueFilter=document.getElementById('modValueFilter');
-  const selectedCol=getModuleFilterColumns(m).find(c=>c.id===fieldFilter?.value);
-  const selectedValue=valueFilter?.value||'';
+  const selectedCol=getModuleFilterColumns(m).find(c=>String(c.id)===String(fieldFilter?.value||''));
+  const selectedValue=String(valueFilter?.value||'').trim();
   return (m.records||[]).filter(r=>{
-    const fieldValue=selectedCol?String(selectedCol.id==='__status__'?(r.status??''):(r.data?.[selectedCol.id]??'')).trim():'';
-    const matchesFilter=!selectedCol||!selectedValue||fieldValue===selectedValue;
-    const searchable=[r.status,r.note,...Object.values(r.data||{})].join(' ').toLowerCase();
+    const fieldValue=selectedCol?getModuleRecordFieldValue(r,selectedCol):'';
+    const matchesFilter=!selectedCol||!selectedValue||fieldValue.localeCompare(selectedValue,undefined,{sensitivity:'base'})===0;
+    const searchable=[r.status,r.note,...Object.values(r.data||{}),...m.columns.map(c=>r[c.id])].join(' ').toLowerCase();
     return matchesFilter&&(!q||searchable.includes(q));
   });
 }
