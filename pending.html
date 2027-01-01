@@ -398,6 +398,11 @@ textarea.fc{resize:vertical;}
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Har column ke andar se zaroori values select karein. Jo values select rahengi, report mein wahi records aayenge.</div>
       <div id="reportValueFilters" style="display:grid;gap:8px;max-height:300px;overflow:auto;padding:8px;border:1px solid var(--border);border-radius:10px"></div>
     </div>
+    <div class="fg"><label class="fl">Virtual Columns (sirf report mein)</label>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Yeh columns Google Sheet mein save nahi honge. Print ke baad khaali bhar sakte hain ya sabhi rows mein ek hi value dikha sakte hain.</div>
+      <div id="virtualReportColumns" style="display:grid;gap:8px"></div>
+      <button type="button" class="btn btn-out" style="margin-top:8px" onclick="addVirtualReportColumn()"><i class="fas fa-plus"></i> Virtual Column Add Karein</button>
+    </div>
     <div class="fg"><label class="fl">Report Title</label><input class="fc" id="reportTitle" value="SEVA360 Pending Tracker Report"/></div>
     <div class="mftr"><button class="btn btn-out" onclick="closeM('customReportModal')">Cancel</button><button class="btn btn-gold" onclick="generateCustomReport()"><i class="fas fa-print"></i> Preview / PDF</button><button class="btn btn-out" onclick="downloadWordReport()"><i class="fas fa-file-word"></i> Word File</button></div>
   </div>
@@ -946,6 +951,8 @@ function openCustomReport(onlyId){
   const reportModules=onlyId?modules.filter(m=>m.id===onlyId):modules;
   box.innerHTML=reportModules.map(m=>'<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="report-category-check" value="'+escapeReportHtml(m.id)+'" checked> '+escapeReportHtml(m.name)+'</label>').join('');
   renderReportValueFilters(reportModules);
+  document.getElementById('virtualReportColumns').innerHTML='';
+  addVirtualReportColumn();
   document.getElementById('reportTitle').value='SEVA360 Pending Tracker Report';
   document.getElementById('customReportModal').classList.add('show');
 }
@@ -981,6 +988,29 @@ function getReportFilteredRecords(module,records){
     const raw=String(record.data?.[columnId]??'').trim();
     return selected.has(raw===''?'__REPORT_BLANK__':raw);
   }));
+}
+function addVirtualReportColumn(){
+  const host=document.getElementById('virtualReportColumns');if(!host)return;
+  const row=document.createElement('div');
+  row.className='virtual-report-column';
+  row.style.cssText='display:grid;grid-template-columns:minmax(0,1.2fr) minmax(110px,.8fr) minmax(0,1fr) auto;gap:7px;align-items:center';
+  row.innerHTML='<input class="fc virtual-report-name" placeholder="Naye column ka naam">'+
+    '<select class="fc virtual-report-mode" onchange="this.nextElementSibling.style.display=this.value===\'value\'?\'block\':\'none\'"><option value="blank">Blank / khaali</option><option value="value">Same value</option></select>'+
+    '<input class="fc virtual-report-value" placeholder="Sabhi rows mein yahi value" style="display:none">'+
+    '<button type="button" class="btn btn-red" style="padding:8px 10px" onclick="this.closest(\'.virtual-report-column\').remove()" title="Remove"><i class="fas fa-trash"></i></button>';
+  host.appendChild(row);
+}
+function getVirtualReportColumns(){
+  return [...document.querySelectorAll('.virtual-report-column')].map(row=>({
+    name:row.querySelector('.virtual-report-name').value.trim(),
+    mode:row.querySelector('.virtual-report-mode').value,
+    value:row.querySelector('.virtual-report-value').value.trim()
+  })).filter(col=>col.name);
+}
+function virtualReportCellHtml(columns){
+  return columns.map(col=>col.mode==='value'
+    ?'<td>'+escapeReportHtml(col.value)+'</td>'
+    :'<td style="height:34px;min-width:90px">&nbsp;</td>').join('');
 }
 function getSelectedReportColumns(module){
   const inputs=[...document.querySelectorAll('.report-column-check[data-module="'+CSS.escape(String(module.id))+'"]')];
@@ -1033,6 +1063,7 @@ function generateCustomReport(){
   const emptyColumnModule=chosen.find(m=>!getSelectedReportColumns(m).length);
   if(emptyColumnModule){toast('warn',emptyColumnModule.name+' ke liye kam se kam ek column select karein.');return;}
   const esc=escapeReportHtml;
+  const virtualColumns=getVirtualReportColumns();
   const sections=chosen.map((m,index)=>{
     // Include every Google Sheet column in the report, including ID/auto columns,
     // so the report matches the complete data shown in the category table.
@@ -1040,8 +1071,8 @@ function generateCustomReport(){
     const baseRecords=reportOnlyModuleId===m.id?getModuleFilteredRecords(m):[...(m.records||[])];
     const reportFilteredRecords=getReportFilteredRecords(m,baseRecords);
     const records=reportFilteredRecords.filter(r=>!status||String(r.status||'')===status);
-    const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+'</tr>').join('');
-    return (separate&&index?'<div class="page-break"></div>':'')+'<section><h2>'+esc(m.name)+'</h2><p> कुल रिकॉर्ड: '+records.length+'</p><table><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(cols.length+1)+'">Koi record nahi mila.</td></tr>')+'</tbody></table></section>';
+    const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+virtualReportCellHtml(virtualColumns)+'</tr>').join('');
+    return (separate&&index?'<div class="page-break"></div>':'')+'<section><h2>'+esc(m.name)+'</h2><p> कुल रिकॉर्ड: '+records.length+'</p><table><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+virtualColumns.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(cols.length+virtualColumns.length+1)+'">Koi record nahi mila.</td></tr>')+'</tbody></table></section>';
   }).join('');
   const win=window.open('','_blank');
   if(!win){toast('err','Popup block hua. Browser mein popups allow karein.');return;}
@@ -1053,24 +1084,21 @@ function generateCustomReport(){
 function downloadWordReport(){
   const ids=[...document.querySelectorAll('.report-category-check:checked')].map(x=>x.value);
   if(!ids.length){toast('warn','Kam se kam ek Category select karein.');return;}
-  const status=document.getElementById('reportStatus').value;
-  const separate=document.getElementById('reportLayout').value==='separate';
   const title=document.getElementById('reportTitle').value.trim()||'SEVA360 Pending Tracker Report';
   const esc=escapeReportHtml;
+  const virtualColumns=getVirtualReportColumns();
   const chosenModules=modules.filter(m=>ids.includes(m.id));
   const emptyColumnModule=chosenModules.find(m=>!getSelectedReportColumns(m).length);
   if(emptyColumnModule){toast('warn',emptyColumnModule.name+' ke liye kam se kam ek column select karein.');return;}
-  const sections=chosenModules.map((m,index)=>{
-    // Keep Word export identical to the full category table, including ID/auto columns.
+  const sections=chosenModules.map(m=>{
     const cols=getSelectedReportColumns(m);
     const baseRecords=reportOnlyModuleId===m.id?getModuleFilteredRecords(m):[...(m.records||[])];
-    const reportFilteredRecords=getReportFilteredRecords(m,baseRecords);
-    const records=reportFilteredRecords.filter(r=>!status||String(r.status||'')===status);
-    const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+'<td>'+esc(({pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'}[r.status]||r.status||'Pending'))+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
-    return (separate&&index?'<br clear="all" style="mso-special-character:line-break;page-break-before:always">':'')+'<h2>'+esc(m.name)+'</h2><p>Total Records: '+records.length+'</p><table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><tr style="background:#eeeeee"><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'</tr>'+(rows||'<tr><td colspan="'+(cols.length+1)+'">Koi record nahi mila.</td></tr>')+'</table>';
+    const records=getReportFilteredRecords(m,baseRecords);
+    const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+virtualReportCellHtml(virtualColumns)+'</tr>').join('');
+    return '<h2>'+esc(m.name)+'</h2><p>Total Records: '+records.length+'</p><table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><tr style="background:#eeeeee"><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+virtualColumns.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'</tr>'+(rows||'<tr><td colspan="'+(cols.length+virtualColumns.length+1)+'">Koi record nahi mila.</td></tr>')+'</table>';
   }).join('');
   const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>'+esc(title)+'</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]--><style>body{font-family:Arial,sans-serif;font-size:10pt}h1{font-size:18pt}h2{font-size:14pt;margin-top:20pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:5px;vertical-align:top}</style></head><body><h1>'+esc(title)+'</h1><p>Generated: '+esc(new Date().toLocaleString())+'</p>'+sections+'</body></html>';
-  const blob=new Blob(['\ufeff',html],{type:'application/msword'});
+  const blob=new Blob(['\\ufeff',html],{type:'application/msword'});
   const url=URL.createObjectURL(blob);
   const link=document.createElement('a');link.href=url;link.download=(title.replace(/[\\/:*?"<>|]+/g,'_')||'Seva360_Report')+'.doc';
   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
