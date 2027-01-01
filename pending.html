@@ -1040,8 +1040,8 @@ function generateCustomReport(){
     const baseRecords=reportOnlyModuleId===m.id?getModuleFilteredRecords(m):[...(m.records||[])];
     const reportFilteredRecords=getReportFilteredRecords(m,baseRecords);
     const records=reportFilteredRecords.filter(r=>!status||String(r.status||'')===status);
-    const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+'<td>'+esc(({pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'}[r.status]||r.status||'Pending'))+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
-    return (separate&&index?'<div class="page-break"></div>':'')+'<section><h2>'+esc(m.name)+'</h2><p> कुल रिकॉर्ड: '+records.length+'</p><table><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th></tr></thead><tbody>'+(rows||'<tr><td colspan="'+(cols.length+3)+'">Koi record nahi mila.</td></tr>')+'</tbody></table></section>';
+    const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+'</tr>').join('');
+    return (separate&&index?'<div class="page-break"></div>':'')+'<section><h2>'+esc(m.name)+'</h2><p> कुल रिकॉर्ड: '+records.length+'</p><table><thead><tr><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(cols.length+1)+'">Koi record nahi mila.</td></tr>')+'</tbody></table></section>';
   }).join('');
   const win=window.open('','_blank');
   if(!win){toast('err','Popup block hua. Browser mein popups allow karein.');return;}
@@ -1067,7 +1067,7 @@ function downloadWordReport(){
     const reportFilteredRecords=getReportFilteredRecords(m,baseRecords);
     const records=reportFilteredRecords.filter(r=>!status||String(r.status||'')===status);
     const rows=records.map((r,n)=>'<tr><td>'+(n+1)+'</td>'+cols.map(c=>'<td>'+esc((r.data||{})[c.id]??r[c.id]??(c.type==='auto'?n+1:''))+'</td>').join('')+'<td>'+esc(({pending:'Pending',progress:'Chal Raha',solved:'Solve Ho Gaya',closed:'Band'}[r.status]||r.status||'Pending'))+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
-    return (separate&&index?'<br clear="all" style="mso-special-character:line-break;page-break-before:always">':'')+'<h2>'+esc(m.name)+'</h2><p>Total Records: '+records.length+'</p><table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><tr style="background:#eeeeee"><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'<th>Status</th><th>Note</th></tr>'+(rows||'<tr><td colspan="'+(cols.length+3)+'">Koi record nahi mila.</td></tr>')+'</table>';
+    return (separate&&index?'<br clear="all" style="mso-special-character:line-break;page-break-before:always">':'')+'<h2>'+esc(m.name)+'</h2><p>Total Records: '+records.length+'</p><table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%"><tr style="background:#eeeeee"><th>#</th>'+cols.map(c=>'<th>'+esc(c.name)+'</th>').join('')+'</tr>'+(rows||'<tr><td colspan="'+(cols.length+1)+'">Koi record nahi mila.</td></tr>')+'</table>';
   }).join('');
   const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>'+esc(title)+'</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]--><style>body{font-family:Arial,sans-serif;font-size:10pt}h1{font-size:18pt}h2{font-size:14pt;margin-top:20pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #777;padding:5px;vertical-align:top}</style></head><body><h1>'+esc(title)+'</h1><p>Generated: '+esc(new Date().toLocaleString())+'</p>'+sections+'</body></html>';
   const blob=new Blob(['\ufeff',html],{type:'application/msword'});
