@@ -687,7 +687,7 @@ async function openModule(mid){
   ic.innerHTML = `<i class="fas ${m.icon}"></i>`;
   const can = role==='admin'||role==='sho'||role==='hcm';
   document.getElementById('addRecBtn').style.display = can?'inline-flex':'none';
-  document.getElementById('colMgrBtn').style.display = can?'inline-flex':'none';
+  // Column manager button was removed from the category toolbar.
   document.getElementById('modSearch').value='';
   const fieldFilter=document.getElementById('modFieldFilter');
   fieldFilter.innerHTML='<option value="">Header Chunein</option>'+getModuleFilterColumns(m).map(c=>'<option value="'+escapeReportHtml(c.id)+'">'+escapeReportHtml(c.name)+'</option>').join('');
