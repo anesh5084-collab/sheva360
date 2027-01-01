@@ -960,15 +960,15 @@ function renderReportValueFilters(reportModules){
         const label=blank?'(Blank)':v;
         return '<label style="display:flex;gap:7px;align-items:center;padding:3px 0"><input type="checkbox" class="report-value-check" data-module="'+escapeReportHtml(m.id)+'" data-column="'+escapeReportHtml(c.id)+'" value="'+escapeReportHtml(value)+'" checked><span style="overflow-wrap:anywhere">'+escapeReportHtml(label)+'</span></label>';
       }).join('');
-      return '<details style="border:1px solid var(--border);border-radius:8px;padding:8px"><summary style="cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px"><input type="checkbox" class="report-column-check" data-module="'+escapeReportHtml(m.id)+'" value="'+escapeReportHtml(c.id)+'" checked onclick="event.stopPropagation()"><span>'+escapeReportHtml(c.name)+'</span><small style="color:var(--muted)">('+values.length+' values)</small></summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button type="button" class="btn btn-out" onclick="setReportColumnValues(this,true)">Is Column ki Values Select</button><button type="button" class="btn btn-out" onclick="setReportColumnValues(this,false)">Is Column ki Values Hatayein</button></div><div style="max-height:180px;overflow:auto;padding:6px 2px">'+(checks||'<span style="color:var(--muted)">Koi value nahi</span>')+'</div></details>';
+      return '<details style="border:1px solid var(--border);border-radius:8px;padding:8px"><summary style="cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px"><input type="checkbox" class="report-column-check" data-module="'+escapeReportHtml(m.id)+'" value="'+escapeReportHtml(c.id)+'" checked onclick="event.stopPropagation()"><span>'+escapeReportHtml(c.name)+'</span><small style="color:var(--muted)">('+values.length+' values)</small></summary><label style="display:flex;align-items:center;gap:7px;margin:8px 0;padding:5px 0;font-size:13px;color:var(--muted)"><input type="checkbox" class="report-column-values-toggle" checked onchange="setReportColumnValues(this)"> Sabhi Values</label><div style="max-height:180px;overflow:auto;padding:6px 2px">'+(checks||'<span style="color:var(--muted)">Koi value nahi</span>')+'</div></details>';
     }).join('');
     return '<div style="font-weight:700;color:var(--gold)">'+escapeReportHtml(m.name)+'</div>'+groups;
   }).join('')||'<div style="color:var(--muted)">Is Category mein koi column nahi hai.</div>';
 }
-function setReportColumnValues(button,checked){
-  const panel=button&&button.closest('details');
+function setReportColumnValues(masterCheckbox){
+  const panel=masterCheckbox&&masterCheckbox.closest('details');
   if(!panel)return;
-  panel.querySelectorAll('.report-value-check').forEach(input=>{input.checked=!!checked;});
+  panel.querySelectorAll('.report-value-check').forEach(input=>{input.checked=!!masterCheckbox.checked;});
 }
 function getReportFilteredRecords(module,records){
   const result=[...(records||[])];
