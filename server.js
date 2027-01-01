@@ -37,13 +37,14 @@ app.use(
     store: MongoStore.create({
       mongoUrl: process.env.MONGODB_URI,
       collectionName: "sessions",
-      ttl: 8 * 60 * 60
+      ttl: 30 * 24 * 60 * 60
     }),
+    rolling: true,
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 8 * 60 * 60 * 1000
+      maxAge: 30 * 24 * 60 * 60 * 1000
     }
   })
 );
