@@ -927,15 +927,20 @@ function renderModuleTable(){
   }
   const hasStatus=moduleHasStatus(m);
   const statuses=m.statusOptions||[];
-  ['ms-pending','ms-progress','ms-solved'].forEach(id=>{document.getElementById(id).parentElement.style.display=hasStatus?'':'none';});
   const dataCols=m.columns.filter(c=>c.type!=='auto'&&c.type!=='status');
   const recs=getModuleFilteredRecords(m);
   renderCustomDashboard(m,recs);
-  document.getElementById('ms-total').textContent=recs.length;
+  // Stats widgets are optional; some category layouts do not contain these elements.
+  const totalEl=document.getElementById('ms-total');
+  if(totalEl)totalEl.textContent=recs.length;
   ['ms-pending','ms-progress','ms-solved'].forEach((id,i)=>{
+    const statEl=document.getElementById(id);
+    if(!statEl)return;
     const stat=statuses[i]||'';
-    document.getElementById(id).textContent=stat?recs.filter(r=>String(r.status||'').trim().toLowerCase()===String(stat).trim().toLowerCase()).length:0;
-    document.getElementById(id).parentElement.querySelector('.ms-lbl').textContent=stat||'';
+    statEl.textContent=stat?recs.filter(r=>String(r.status||'').trim().toLowerCase()===String(stat).trim().toLowerCase()).length:0;
+    const labelEl=statEl.parentElement?.querySelector('.ms-lbl');
+    if(labelEl)labelEl.textContent=stat||'';
+    if(statEl.parentElement)statEl.parentElement.style.display=hasStatus?'':'none';
   });
   document.getElementById('modThead').innerHTML='<tr><th>#</th>'+dataCols.map(c=>'<th>'+escapeReportHtml(c.name)+'</th>').join('')+(hasStatus?'<th>Status</th>':'')+'<th>Note</th><th>Actions</th></tr>';
   const tbody=document.getElementById('modTbody');
