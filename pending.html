@@ -642,7 +642,7 @@ function switchRole(r){
 function goHome(){
   const homeView=document.getElementById('homeView');
   const moduleView=document.getElementById('moduleView');
-  // From a category detail, return to the Pending Tracker category list.
+  // If a category is open, go back to the Pending Tracker category list.
   if(moduleView&&moduleView.style.display!=='none'){
     curModuleId=null;
     homeView.style.display='block';
@@ -651,26 +651,12 @@ function goHome(){
     renderHome();
     return;
   }
-  // From the Pending Tracker home, return to the dashboard that opened this page.
-  const referrer=document.referrer;
-  if(referrer){
-    try{
-      const previous=new URL(referrer);
-      if(previous.origin===window.location.origin&&!/\/pending\.html$/i.test(previous.pathname)){
-        window.location.href=previous.href;
-        return;
-      }
-    }catch(_){}
+  // On the Pending Tracker home screen, return to the actual previous page.
+  if(window.history.length>1){
+    window.history.back();
+  }else{
+    window.location.href='/';
   }
-  const dashboardByRole={
-    administration:'/administration.html',
-    admin:'/admin.html',
-    sho:'/sho_man_das.html',
-    hcm:'/hcm_man_das.html',
-    user:'/user_man_das.html',
-    reader:'/user.html'
-  };
-  window.location.href=dashboardByRole[role]||'/';
 }
 
 function renderHome(){
