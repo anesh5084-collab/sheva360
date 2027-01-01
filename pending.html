@@ -656,7 +656,7 @@ function goHome(){
   if(referrer){
     try{
       const previous=new URL(referrer);
-      if(previous.origin===window.location.origin&&!/\\/pending\\.html$/i.test(previous.pathname)){
+      if(previous.origin===window.location.origin&&!/\/pending\.html$/i.test(previous.pathname)){
         window.location.href=previous.href;
         return;
       }
