@@ -500,6 +500,24 @@ app.get("/offline-db.js", (req, res) => res.sendFile(path.join(ROOT, "offline-db
 // Serve ONNX Runtime Web assets locally for Piper TTS (avoid third-party WASM CDN failures).
 app.use("/vendor/onnxruntime-web", express.static(path.dirname(require.resolve("onnxruntime-web")), { fallthrough: false, maxAge: "1d" }));
 // Piper phonemizer assets are loaded from the package CDN; no Node package entry is required.
+app.get("/api/tts/model/priyamvada/:file", requireAuth, requireRole("sho"), async (req, res, next) => {
+  try {
+    const allowed = new Set(["hi_IN-priyamvada-medium.onnx", "hi_IN-priyamvada-medium.onnx.json"]);
+    const file = String(req.params.file || "");
+    if (!allowed.has(file)) return res.status(404).send("Voice model file not allowed.");
+    const upstream = await fetch("https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/" + file, {
+      headers: { "User-Agent": "Seva360-TTS/1.0" },
+      signal: AbortSignal.timeout(120000)
+    });
+    if (!upstream.ok) return res.status(upstream.status).send("Hindi voice model source returned " + upstream.status);
+    res.set("Content-Type", file.endsWith(".json") ? "application/json" : "application/octet-stream");
+    res.set("Cache-Control", "public, max-age=31536000, immutable");
+    res.set("Content-Length", upstream.headers.get("content-length") || undefined);
+    res.send(Buffer.from(await upstream.arrayBuffer()));
+  } catch (error) {
+    next(error);
+  }
+});
 app.get("/api/tts/diagnostics", requireAuth, requireRole("sho"), (req, res) => {
   const checks = [];
   const check = (label, file) => {
