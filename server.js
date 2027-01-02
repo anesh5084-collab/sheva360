@@ -498,6 +498,7 @@ app.get("/sw.js", (req, res) => {
 app.get("/offline-db.js", (req, res) => res.sendFile(path.join(ROOT, "offline-db.js")));
 // Serve ONNX Runtime Web assets locally for Piper TTS (avoid third-party WASM CDN failures).
 app.use("/vendor/onnxruntime-web", express.static(path.dirname(require.resolve("onnxruntime-web")), { fallthrough: false, maxAge: "1d" }));
+app.use("/vendor/piper-wasm", express.static(path.dirname(require.resolve("@diffusionstudio/piper-wasm")), { fallthrough: false, maxAge: "1d" }));
 app.get("/manifest.webmanifest", (req, res) => res.sendFile(path.join(ROOT, "manifest.webmanifest")));
 app.get("/offline.html", (req, res) => res.sendFile(path.join(ROOT, "offline.html")));
 
