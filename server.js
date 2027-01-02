@@ -1298,11 +1298,51 @@ app.post("/api/approvals/:id/decision", requireAuth, requireRole("administration
   } catch (error) { next(error); }
 });
 
+// Sarvam online TTS. The API key stays on the server and is never sent to the browser.
+const ttsLimiter = rateLimit({ windowMs: 60 * 1000, limit: 8, standardHeaders: "draft-7", legacyHeaders: false });
+app.post("/api/tts/sarvam", requireAuth, requireRole("sho"), ttsLimiter, async (req, res) => {
+  try {
+    const apiKey = process.env.SARVAM_API_KEY;
+    if (!apiKey) return res.status(503).json({ error: "Online TTS अभी configure नहीं है। Render में SARVAM_API_KEY जोड़ें।" });
+    const text = String(req.body.text || "").trim();
+    const language = String(req.body.language_code || "hi-IN");
+    const speaker = String(req.body.speaker || "shubh");
+    const pace = Number(req.body.pace ?? 1);
+    const pitch = Number(req.body.pitch ?? 0);
+    const allowedLanguages = ["hi-IN","en-IN","bn-IN","gu-IN","kn-IN","ml-IN","mr-IN","od-IN","pa-IN","ta-IN","te-IN"];
+    if (!text || text.length > 3500) return res.status(400).json({ error: "टेक्स्ट 1 से 3500 अक्षरों के बीच होना चाहिए।" });
+    if (!allowedLanguages.includes(language)) return res.status(400).json({ error: "यह भाषा समर्थित नहीं है।" });
+    if (!Number.isFinite(pace) || pace < 0.5 || pace > 2 || !Number.isFinite(pitch) || pitch < -0.5 || pitch > 0.5) return res.status(400).json({ error: "आवाज़ की सेटिंग मान्य सीमा में नहीं है।" });
+    const upstream = await fetch("https://api.sarvam.ai/text-to-speech/stream", {
+      method: "POST",
+      headers: { "api-subscription-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language_code: language, model: "bulbul:v4-flash", speaker, pace, pitch, output_audio_codec: "mp3" }),
+      signal: AbortSignal.timeout(60000)
+    });
+    if (!upstream.ok) {
+      const detail = (await upstream.text()).slice(0, 1000);
+      console.error("Sarvam TTS error:", upstream.status, detail);
+      return res.status(502).json({ error: "Online voice generation नहीं हो सकी। Voice/setting जाँचें या बाद में प्रयास करें।" });
+    }
+    res.status(200);
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Content-Disposition", 'attachment; filename="seva360-tts.mp3"');
+    res.setHeader("Cache-Control", "no-store");
+    if (!upstream.body) return res.status(502).end();
+    const { Readable } = require("stream");
+    Readable.fromWeb(upstream.body).pipe(res);
+  } catch (error) {
+    console.error("Sarvam TTS request failed:", error.message);
+    if (!res.headersSent) res.status(502).json({ error: "TTS सेवा से संपर्क नहीं हो पाया।" });
+  }
+});
+
 // Serve HTML only after server-side authentication and role checks.
 app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
 app.get("/sho-users.html", requireAuth, requireRole("sho"), sendPage("sho-users.html"));
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
 app.get("/advance.html", requireAuth, requireRole("sho"), sendPage("advance.html"));
+app.get("/text-to-speech.html", requireAuth, requireRole("sho"), sendPage("text-to-speech.html"));
 app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
 app.get("/approvals.html", requireAuth, requireRole("administration", "admin", "sho"), sendPage("approvals.html"));
 app.get("/account.html", requireAuth, sendPage("account.html"));
