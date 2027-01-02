@@ -1302,6 +1302,7 @@ app.post("/api/approvals/:id/decision", requireAuth, requireRole("administration
 app.get("/sho.html", requireAuth, requireRole("sho"), sendPage("sho.html"));
 app.get("/sho-users.html", requireAuth, requireRole("sho"), sendPage("sho-users.html"));
 app.get("/sho_man_das.html", requireAuth, requireRole("sho"), sendPage("sho_man_das.html"));
+app.get("/advance.html", requireAuth, requireRole("sho"), sendPage("advance.html"));
 app.get("/admin.html", requireAuth, requireRole("admin"), sendPage("admin.html"));
 app.get("/approvals.html", requireAuth, requireRole("administration", "admin", "sho"), sendPage("approvals.html"));
 app.get("/account.html", requireAuth, sendPage("account.html"));
