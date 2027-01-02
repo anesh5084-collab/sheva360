@@ -508,9 +508,22 @@ app.get("/api/tts/model/priyamvada/:file", requireAuth, requireRole("sho"), asyn
     const upstreamUrl = "https://huggingface.co/rhasspy/piper-voices/resolve/main/hi/hi_IN/priyamvada/medium/" + file + "?download=true";
     const upstream = await fetch(upstreamUrl, { headers: { "User-Agent": "Seva360-TTS/1.0", "Accept": file.endsWith(".json") ? "application/json" : "application/octet-stream" }, redirect: "follow", signal: AbortSignal.timeout(180000) });
     const body = Buffer.from(await upstream.arrayBuffer());
-    const looksLikeError = body.subarray(0, 80).toString("utf8").toLowerCase().includes("entry not found");
-    if (!upstream.ok || looksLikeError || (file.endsWith(".json") && !body.toString("utf8").trimStart().startsWith("{"))) {
-      return res.status(502).json({ error: "Official voice model source did not return the expected file", upstreamStatus: upstream.status, contentType: upstream.headers.get("content-type"), finalUrl: upstream.url, preview: body.subarray(0, 160).toString("utf8") });
+    const expected = file.endsWith(".json")
+      ? { bytes: 4973, md5: "599ca4dc5d421a9c66692433f618e080" }
+      : { bytes: 63516050, md5: "7d5e20c2d1e72de8ed772f222e679626" };
+    const actualMd5 = require("crypto").createHash("md5").update(body).digest("hex");
+    const looksLikeError = body.subarray(0, 160).toString("utf8").toLowerCase().includes("entry not found");
+    if (!upstream.ok || looksLikeError || body.length !== expected.bytes || actualMd5 !== expected.md5 || (file.endsWith(".json") && !body.toString("utf8").trimStart().startsWith("{"))) {
+      return res.status(502).json({
+        error: "Official voice model failed integrity validation; invalid or incomplete file was blocked.",
+        upstreamStatus: upstream.status,
+        contentType: upstream.headers.get("content-type"),
+        expectedBytes: expected.bytes,
+        receivedBytes: body.length,
+        expectedMd5: expected.md5,
+        receivedMd5: actualMd5,
+        finalUrl: upstream.url
+      });
     }
     res.set("Content-Type", file.endsWith(".json") ? "application/json" : "application/octet-stream");
     res.set("Cache-Control", "public, max-age=31536000, immutable");
